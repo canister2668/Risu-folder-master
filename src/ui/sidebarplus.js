@@ -285,7 +285,9 @@ async function recentSidebarSync() {
 function plusSidebarSettingsHtml(d) {
   const seg = (attr, items, cur) => `<div class="fm-fav-sort" role="group">${items.map(([v, t]) => `<button ${attr}="${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join('')}</div>`;
   const labels = labelStore.state.defs;
-  return `<span class="fm-label">사이드바 바로가기 폴더</span>
+  return `<span class="fm-label">사이드바 배열 · 꾸미기</span>
+     <div class="fm-set-grid-card">${icon('sidebar')}<div><b>RisuAI 사이드바 배열</b><small>현재: ${esc(gridLabel(ui.grid))}</small></div><button class="fm-btn" data-open-grid>배열 설정</button></div>
+     <span class="fm-label">사이드바 바로가기 폴더</span>
      <p class="fm-note">RisuAI 사이드바 맨 위에 봇의 바로가기 폴더를 둡니다. 봇은 복사되지 않고 원래 폴더에도 그대로 있습니다. 이 폴더들은 폴더 마스터에서만 고칩니다.</p>
      <div class="fm-set-row"><div><b>즐겨찾기 폴더</b><small>즐겨찾는 봇을 사이드바 맨 위에</small></div>${favSwitchHtml(d.fav, 'data-sw="fav"', '사이드바 즐겨찾기 폴더 켜기/끄기')}</div>
      <div class="fm-set-row">${shortcutIconButton('recent')}<div><b>최근 대화 폴더</b><small>최근에 연 봇 순서대로 자동으로 채웁니다. 리스를 열 때나 봇을 바꿀 때 RisuAI가 데이터 권한을 다시 물을 수 있습니다(3일마다). 왼쪽 그림을 누르면 아이콘을 바꿉니다.</small></div>${favSwitchHtml(d.recent, 'data-sw="recent"', '최근 대화 폴더 켜기/끄기')}</div>
@@ -315,6 +317,12 @@ function plusSidebarSettingsBind(modal, d) {
       if (await shortcutIconPick(kind)) { const t = document.createElement('template'); t.innerHTML = shortcutIconButton(kind); b.replaceChildren(...t.content.firstElementChild.childNodes); lazyAvatars(b); }
     };
   });
+  const openGridBtn = modal.querySelector('[data-open-grid]');
+  if (openGridBtn) openGridBtn.onclick = async () => {
+    await openSidebarDialog();
+    const sm = openGridBtn.closest('.fm-set-grid-card')?.querySelector('small');
+    if (sm) sm.textContent = `현재: ${gridLabel(ui.grid)}`;
+  };
   lazyAvatars(modal);
   sync();
 }

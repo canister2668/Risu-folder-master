@@ -63,14 +63,19 @@ function labelChipsHtml(id) {
   return out.join('');
 }
 
-// 좁은 봇 칸용: 라벨마다 색 점 하나 + 이름을 가운뎃점으로 이은 글자.
+// 좁은 봇 칸용: 최대 2개 마이크로 틴트 필 + 초과분(+N).
 function labelDotsHtml(id) {
   const defs = labelsOf(labelStore.state, id).map(labelDef).filter(Boolean);
   const fresh = labelIsNew(id);
   if (!defs.length && !fresh) return '';
-  const dots = defs.map((d) => `<i class="fm-ldot" style="--c:${labelHex(d)}"></i>`).join('') + (fresh ? '<i class="fm-ldot new"></i>' : '');
-  const names = [...defs.map((d) => d.name), ...(fresh ? ['새로 받음'] : [])];
-  return `${dots}<span title="라벨: ${esc(names.join(', '))}">${esc(names.join(' · '))}</span>`;
+  const items = [
+    ...defs.map((d) => ({ color: labelHex(d), name: d.name, cls: '' })),
+    ...(fresh ? [{ color: '#7b879e', name: '새로 받음', cls: ' new' }] : []),
+  ];
+  const shown = items.slice(0, 2);
+  const more = items.length - shown.length;
+  return shown.map((it) => `<span class="fm-lchip${it.cls}" style="--lc:${it.color}" title="라벨: ${esc(it.name)}"><i></i>${esc(it.name)}</span>`).join('')
+    + (more > 0 ? `<span class="fm-lchip more" title="${esc(items.slice(2).map((x) => x.name).join(', '))}">+${more}</span>` : '');
 }
 
 function labelButtonHtml(id) {
@@ -90,7 +95,10 @@ function labelRailHtml(nav) {
   const rows = defs.filter((d) => shown(VIEW_LABEL + d.id)).map((d) => nav(`data-view="${VIEW_LABEL}${esc(d.id)}" data-label="${esc(d.id)}"`, labelDot(d), d.name, labelBotIds(d.id).length, ui.view === VIEW_LABEL + d.id ? ' on' : ''));
   const fresh = labelBotIds(LABEL_NEW).length;
   const toggle = `data-label-fold aria-expanded="${!fold}" title="${fold ? '라벨 펼치기' : '라벨 접기'}"`;
-  let html = `<div class="fm-rail-label fm-lbl-head"><button class="fm-rail-fold${fold ? ' folded' : ''}" ${toggle}>${icon('down')}<span>내 라벨</span>${fold ? `<i>${defs.length}</i>` : ''}</button><button class="fm-rail-add" data-act="label-new" title="새 라벨" aria-label="새 라벨">${icon('plus')}</button></div>`
+  const dotStrip = fold && defs.length
+    ? `<span class="fm-dot-strip" aria-hidden="true">${defs.slice(0, 4).map((d) => `<i style="background:${labelHex(d)}"></i>`).join('')}</span>`
+    : '';
+  let html = `<div class="fm-rail-label fm-lbl-head"><button class="fm-rail-fold${fold ? ' folded' : ''}" ${toggle}>${icon('down')}<span>내 라벨</span>${dotStrip}${fold ? `<i>${defs.length}</i>` : ''}</button><button class="fm-rail-add" data-act="label-new" title="새 라벨" aria-label="새 라벨">${icon('plus')}</button></div>`
     // 휴대폰은 칸 제목이 안 보이므로 접기 칩을 따로 둔다.
     + `<button class="fm-nav fm-mob fm-lbl-chip${fold ? ' folded' : ''}" ${toggle}><span class="fm-thumb plain">${icon('tag')}</span><span class="fm-nav-name">라벨</span><span class="fm-nav-count">${fold ? '펼치기' : '접기'}</span></button>`
     + rows.join('');
@@ -120,7 +128,7 @@ function labelViewHtml() {
     const unread = orderBotIds(ui.order).filter((id) => !roster.resolved(id)).length;
     if (unread) html += `<p class="fm-note">아직 읽지 않은 봇 ${unread}개는 대화 여부를 몰라 빠져 있습니다. <button class="fm-link" data-act="load-all">모두 읽기</button></p>`;
   }
-  const empty = lid === LABEL_NEW ? '새로 받은 봇이 없습니다' : '이 라벨이 붙은 봇이 없습니다. 봇 칸의 🏷️ 버튼으로 붙입니다';
+  const empty = lid === LABEL_NEW ? '새로 받은 봇이 없습니다' : '이 라벨이 붙은 봇이 없습니다. 봇 칸의 ⋯ 메뉴에서 「라벨 붙이기」로 붙입니다';
   return html + gridHtml(ids, ui.view, ui.query ? '맞는 봇이 없습니다' : empty);
 }
 

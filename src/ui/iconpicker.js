@@ -278,20 +278,30 @@ function openImagePicker(folder) {
         }
       };
 
+      const loadUserFile = async (file, resetEl) => {
+        if (!file) return;
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          if (!['image/png', 'image/jpeg', 'image/webp'].includes(imageMime(bytes))) throw new Error('PNG·JPG·WebP 그림만 쓸 수 있습니다');
+          const img = await bytesToImage(bytes);
+          st.mine = makeCropper(img, 220);
+          renderMine();
+          refreshNew();
+        } catch (err) { toastError(err); if (resetEl) resetEl.value = ''; }
+      };
+
       const renderMine = () => {
         if (!st.mine) {
-          body.innerHTML = `<label class="fm-ip-drop"><input type="file" accept="image/png,image/jpeg,image/webp" hidden>${icon('image')}<b>그림 고르기</b><span>PNG · JPG · WebP · 정사각으로 잘라 512px로 저장합니다</span></label>`;
-          body.querySelector('input').onchange = async (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
-            try {
-              const bytes = new Uint8Array(await file.arrayBuffer());
-              if (!['image/png', 'image/jpeg', 'image/webp'].includes(imageMime(bytes))) throw new Error('PNG·JPG·WebP 그림만 쓸 수 있습니다');
-              const img = await bytesToImage(bytes);
-              st.mine = makeCropper(img, 220);
-              renderMine();
-              refreshNew();
-            } catch (err) { toastError(err); e.target.value = ''; }
+          body.innerHTML = `<label class="fm-ip-drop"><input type="file" accept="image/png,image/jpeg,image/webp" hidden>${icon('image')}<b>그림 고르기 또는 끌어다 놓기</b><span>PNG · JPG · WebP · 정사각으로 잘라 512px로 저장합니다</span></label>`;
+          const drop = body.querySelector('.fm-ip-drop');
+          const input = drop.querySelector('input');
+          input.onchange = (e) => loadUserFile(e.target.files && e.target.files[0], e.target);
+          drop.ondragenter = drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('drag-over'); };
+          drop.ondragleave = (e) => { if (!drop.contains(e.relatedTarget)) drop.classList.remove('drag-over'); };
+          drop.ondrop = (e) => {
+            e.preventDefault();
+            drop.classList.remove('drag-over');
+            loadUserFile(e.dataTransfer?.files?.[0], input);
           };
           return;
         }
