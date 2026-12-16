@@ -213,6 +213,8 @@ async function openDuplicates() {
           const t = timeAgo(c.last);
           const on = pick.has(id);
           const specs = [
+            `<span class="fm-spec-chip">제작자 ${esc(c.creator || '미상')}</span>`,
+            `<span class="fm-spec-chip">버전 ${esc(c.version || '미상')}</span>`,
             c.modules ? `<span class="fm-spec-chip">모듈 ${c.modules}</span>` : '',
             c.assets ? `<span class="fm-spec-chip">에셋 ${c.assets}</span>` : '',
           ].filter(Boolean).join('');

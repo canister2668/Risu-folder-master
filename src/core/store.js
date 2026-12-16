@@ -107,6 +107,7 @@ function summarizeCharacter(c) {
     last: Number(c.lastInteraction) || 0,
     assets,
     modules,
+    version: [c.additionalData?.character_version, c.characterVersion, c.character_version].find(v => typeof v === 'string' && v.trim() && v !== 'undefined')?.slice(0, 40) || '',
     creator: creator.slice(0, 60),
     tags,
   };

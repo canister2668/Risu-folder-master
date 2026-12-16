@@ -27,6 +27,7 @@ export const SOURCES = [
   'src/ui/sidebarplus.js',
   'src/ui/labels.js',
   'src/ui/tools.js',
+  'src/ui/manage.js',
   'src/ui/app.js',
   'src/ui/drag.js',
   'src/ui/extras.js',

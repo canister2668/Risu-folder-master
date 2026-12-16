@@ -51,15 +51,6 @@ function botName(id) {
   return roster.chars.get(id)?.name || (roster.missing.has(id) ? '(없는 봇)' : '');
 }
 
-function matches(id) {
-  if (!ui.query) return true;
-  if (botName(id).toLowerCase().includes(ui.query)) return true;
-  const defs = labelsOf(labelStore.state, id).map(labelDef).filter(Boolean);
-  if (defs.some((d) => (d.name || '').toLowerCase().includes(ui.query))) return true;
-  if (labelIsNew(id) && '새로 받음'.includes(ui.query)) return true;
-  return false;
-}
-
 // ── 조각 ──
 
 // 그림 없는 폴더를 서로 구분하기 위한 표시: 이름 맨 앞 이모지, 없으면 첫 글자.
@@ -126,13 +117,14 @@ function cardHtml(id, container) {
   const meta = [];
   if (c) {
     const t = timeAgo(c.last);
-    if (t) meta.push(`<span title="마지막 대화 ${esc(t.full)}">${icon('chat')}${esc(t.short)}</span>`);
+    if (manage.fields.creator && c.creator) meta.push(`<span>@${esc(c.creator)}</span>`);
+    if (t && manage.fields.last !== false) meta.push(`<span title="마지막 대화 ${esc(t.full)}">${icon('chat')}${esc(t.short)}</span>`);
     if (c.group) meta.push(`<span title="그룹 채팅">${icon('users')}</span>`);
     if (c.modules) meta.push(`<span class="fm-extra" title="모듈 ${c.modules}개">${icon('puzzle')}${c.modules}</span>`);
     if (c.assets) meta.push(`<span class="fm-extra" title="에셋 ${c.assets}개">${icon('image')}${c.assets}</span>`);
     if (container === VIEW_STARS || isLabelView(container)) meta.unshift(`<span class="fm-fav-where" title="원래 위치">${icon('folder')}${esc(favFolderName(id))}</span>`);
     const lbls = labelChipsHtml(id);
-    if (lbls) meta.unshift(`<span class="fm-lbls fm-lbls-dots">${labelDotsHtml(id)}</span><span class="fm-lbls fm-lbls-full">${lbls}</span>`);
+    if (lbls && manage.fields.labels !== false) meta.unshift(`<span class="fm-lbls fm-lbls-dots">${labelDotsHtml(id)}</span><span class="fm-lbls fm-lbls-full">${lbls}</span>`);
   } else if (roster.missing.has(id)) meta.push('<span>캐릭터가 지워졌습니다</span>');
   else if (roster.failed.has(id)) meta.push(`<button class="fm-link" data-retry="${esc(id)}">다시 읽기</button>`);
   if (c && roster.failed.has(id)) meta.unshift(`<span class="fm-warn">갱신 실패</span><button class="fm-link" data-retry="${esc(id)}">다시 읽기</button>`);
@@ -187,12 +179,15 @@ function renderRail() {
     nav(`data-view="${ROOT}" data-drop="${ROOT}"`, `<span class="fm-thumb plain">${icon('inbox')}</span>`, '폴더 밖', root.length, ui.view === ROOT ? ' on' : ''),
     favRailHtml({ folders, root }, nav),
     labelRailHtml(nav),
-    `<div class="fm-rail-label"><span>폴더 ${folders.length}</span>${ui.reorder || folders.length < 2 ? '' : `<button class="fm-rail-add" data-act="sort-folders" title="폴더 정렬" aria-label="폴더 정렬">${icon('sort')}</button>`}</div>`,
+    smartRail(),
+    ui.reorder ? '' : `<input class="fm-find-folder" placeholder="폴더 찾기" aria-label="폴더 찾기" value="${esc(manage.filter)}">`,
+    `<div class="fm-rail-label"><button data-act="fold-rail">${manage.folded?"▸":"▾"} 폴더 ${folders.length}</button>${ui.reorder || folders.length < 2 ? '' : `<button class="fm-rail-add" data-act="sort-folders" title="폴더 정렬" aria-label="폴더 정렬">${icon('sort')}</button>`}</div>`,
     ...folders.map((f) =>
       nav(`data-view="${esc(f.id)}" data-folder="${esc(f.id)}" data-drop="${esc(f.id)}"`, folderThumb(f, 'rail'), f.name || '이름 없음', f.data.length,
         (ui.view === f.id ? ' on' : '') + (f.data.length ? '' : ' empty'))),
   ];
   ui.app.querySelector('.fm-rail').innerHTML = rows.join('');
+  filterRail();
 }
 
 // 폴더 안 화면의 폴더 아이콘 = 모든 폴더로 돌아가기.
@@ -229,9 +224,10 @@ function filterBarHtml(model) {
     if (labelIsNew(id)) newCount++;
   }
   const usedLabels = labelStore.state.defs.filter((d) => labelCounts.has(d.id));
-  if (rawIds.length < 2 && !usedLabels.length && !newCount) return '';
+
   if (ui.folderLabel && ui.folderLabel !== LABEL_NEW && !labelCounts.has(ui.folderLabel)) ui.folderLabel = '';
   if (ui.folderLabel === LABEL_NEW && !newCount) ui.folderLabel = '';
+  if (rawIds.length < 2 && !usedLabels.length && !newCount) return '';
   const sorts = [['default', '사이드바 순'], ['recent', '최근 대화순'], ['name', '이름순']]
     .map(([k, t]) => `<button data-fsort="${k}" class="${ui.folderSort === k ? 'on' : ''}" aria-pressed="${ui.folderSort === k}">${t}</button>`).join('');
   const chips = (usedLabels.length || newCount)
@@ -302,6 +298,8 @@ function headHtml(model) {
 
 function renderMain(keepScroll) {
   const model = currentModel();
+  indexLocations(model);
+  activeTerms = compileSearch(ui.query);
   const labelOk = isLabelView(ui.view) && (ui.view === VIEW_LABEL + LABEL_NEW || !!labelDef(ui.view.slice(VIEW_LABEL.length)));
   if (ui.view !== VIEW_ALL && ui.view !== ROOT && ui.view !== VIEW_STARS && !labelOk && !model.folders.some((f) => f.id === ui.view)) ui.view = VIEW_ALL;
   ui.visible = [];
@@ -310,7 +308,7 @@ function renderMain(keepScroll) {
   head.classList.toggle('compact', ui.view === VIEW_ALL || ui.view === ROOT || !!ui.reorder);
   head.classList.toggle('is-folder', !ui.query && ui.view !== VIEW_ALL && ui.view !== ROOT && ui.view !== VIEW_STARS && !isLabelView(ui.view));
   const fbar = ui.app.querySelector('.fm-filterbar');
-  if (fbar) fbar.innerHTML = filterBarHtml(model);
+  if (fbar) fbar.innerHTML = manageBar() + filterBarHtml(model);
   let html = '';
   if (ui.view === VIEW_ALL && !ui.query) {
     html += cleanupBannerHtml();
@@ -367,7 +365,9 @@ function renderMain(keepScroll) {
   // 지난 화면의 관찰 대상을 버린다(다시 그릴 때마다 쌓이지 않게).
   ui.observer?.disconnect();
   ui.cardObserver?.disconnect();
-  scroller.innerHTML = html;
+  if (manage.target && !folderById(manage.target)) manage.target = '';
+  scroller.innerHTML = manage.target && !ui.reorder ? `<div class="fm-split"><div>${html}</div>${splitPanel()}</div>` : html;
+  updateHidden();
   scroller.scrollTop = keepScroll ? top : 0;
   if (focusId) scroller.querySelector(`.fm-card[data-id="${CSS.escape(focusId)}"]`)?.focus({ preventScroll: true });
   observeImages();
@@ -398,6 +398,7 @@ function renderChrome() {
   app.querySelector('.fm-count').textContent = ui.pending
     ? `"${ui.pending}"에 넣을 봇 ${ui.selected.size}개${others ? ` · 다른 곳 ${others}개` : ''}`
     : `${ui.selected.size}개 선택${others ? ` · 다른 곳 ${others}개` : ''}`;
+  updateHidden();
   app.querySelector('[data-act="pending-make"]').disabled = !ui.selected.size;
   const pendTop = app.querySelector('[data-act="pending-make-top"]');
   if (pendTop) pendTop.disabled = !ui.selected.size;
@@ -444,6 +445,8 @@ function viewIds() {
 }
 
 function syncSelection() {
+  const dest = ui.app.querySelector('.fm-dest');
+  if (dest) { const top=dest.scrollTop; dest.outerHTML=splitPanel(); ui.app.querySelector('.fm-dest').scrollTop=top; observeImages(); }
   ui.app.querySelectorAll('.fm-card').forEach((c) => { const on = ui.selected.has(c.dataset.id); c.classList.toggle('sel', on); c.setAttribute('aria-checked', String(on)); });
   renderChrome();
 }
@@ -479,7 +482,7 @@ function observeImages() {
         if (ids.length) rosterWant(ids);
       }, { rootMargin: '200px' });
     }
-    ui.app.querySelectorAll('.fm-card:not([data-seen])').forEach((el) => { el.dataset.seen = '1'; ui.cardObserver.observe(el); });
+    ui.app.querySelectorAll('.fm-card:not([data-seen]),.fm-dest-row:not([data-seen])').forEach((el) => { el.dataset.seen = '1'; ui.cardObserver.observe(el); });
   }
 }
 
@@ -491,6 +494,9 @@ function onRosterUpdate(ids) {
   // 지워진 봇이 새로 드러나면 개수·타일도 바뀌므로 전체를 다시 그린다(드문 일).
   if (ids.length > 40 || roster.countsChanged) { roster.countsChanged = false; render(true); return; }
   for (const id of ids) {
+    for (const el of ui.app.querySelectorAll(`.fm-dest-row[data-id="${CSS.escape(id)}"]`)) {
+      el.innerHTML=avatarHtml(roster.chars.get(id),id)+`<span>${esc(botName(id)||'읽기 실패')}</span>`;
+    }
     for (const el of ui.app.querySelectorAll(`.fm-card[data-id="${CSS.escape(id)}"]`)) {
       const focused = el.contains(document.activeElement) ? (document.activeElement === el ? 'card' : document.activeElement.className) : null;
       const tpl = document.createElement('template');
@@ -611,11 +617,14 @@ async function goToFolderPicker() {
 
 async function moveSelected() {
   const ids = [...ui.selected];
+  const expect = JSON.stringify(ui.order);
   const target = await pickFolder(`${ids.length}개 봇 옮기기`, { mode: 'move', ids });
   if (!target) return;
   if (target === '__new__') return newFolderFromSelection();
   const name = folderById(target)?.name || '폴더';
-  if (await save(`${ids.length}개 → ${name}`, (o) => moveBotsToFolder(o, ids, target))) clearSelection();
+  const existing = new Set(folderById(target)?.data);
+  const moving = ids.filter(id => !existing.has(id));
+  if (await save(`${moving.length}개 → ${name}`, (o) => moveBotsToFolder(o, moving, target), { expect })) clearSelection();
 }
 
 async function newFolderFromSelection() {
@@ -623,9 +632,11 @@ async function newFolderFromSelection() {
   if (!ids.length) { toast('새 폴더에 넣을 봇을 먼저 고르세요'); return; }
   const name = await askText('새 폴더', { placeholder: '폴더 이름', confirm: '만들기', desc: `고른 봇 ${ids.length}개를 새 폴더에 넣습니다.` });
   if (!name) return;
+  const expect = JSON.stringify(ui.order);
+  if (!await confirmNewMove(ids, name)) return;
   let made = null;
   const ok = await save(`새 폴더 "${name}"`, (o) => { const r = createFolder(o, name, ids); made = r.folder.id; return r.order; },
-    { after: () => { ui.view = made; } });
+    { expect, after: () => { ui.view = made; ui.folderLabel = ""; ui.folderSort = "default"; } });
   if (ok) clearSelection();
 }
 
@@ -644,9 +655,11 @@ async function makePendingFolder() {
   const name = ui.pending;
   const ids = [...ui.selected];
   if (!name || !ids.length) return;
+  const expect = JSON.stringify(ui.order);
+  if (!await confirmNewMove(ids, name)) return;
   let made = null;
   const ok = await save(`새 폴더 "${name}"`, (o) => { const r = createFolder(o, name, ids); made = r.folder.id; return r.order; },
-    { after: () => { ui.view = made; } });
+    { expect, after: () => { ui.view = made; ui.folderLabel = ""; ui.folderSort = "default"; } });
   if (ok) { ui.pending = null; clearSelection(); }
 }
 
@@ -656,8 +669,7 @@ function cancelPendingFolder() {
 }
 
 async function moveSelectedToRoot() {
-  const ids = [...ui.selected];
-  if (await save(`${ids.length}개 → 폴더 밖`, (o) => moveBotsToRoot(o, ids))) clearSelection();
+  await reviewedMove(ROOT);
 }
 
 async function renameFolder(fid = ui.view) {
@@ -960,6 +972,8 @@ async function loadPrefs() {
     const saved = await ui.prefs.getItem(PREFS_KEY);
     if (saved && ['tiles', 'list'].includes(saved.display)) ui.display = saved.display;
     if (saved && typeof saved.view === 'string') ui.view = saved.view;
+    manage.smart = Array.isArray(saved?.smart) ? saved.smart.filter(s=>s && [s.name,s.query,s.scope].every(v=>typeof v==='string')) : [];
+    manage.fields = saved?.fields || {};
     ui.loadAll = !!(saved && saved.loadAll);
     if (saved && FAV_SORTS.some(([k]) => k === saved.favSort)) fav.sort = saved.favSort;
     fav.fold = !!(saved && saved.favFold);
@@ -970,7 +984,7 @@ async function loadPrefs() {
 }
 
 function savePrefs() {
-  try { ui.prefs?.setItem(PREFS_KEY, { display: ui.display, view: ui.view, loadAll: !!ui.loadAll, favSort: fav.sort, favFold: fav.fold, labelSort: labelUi.sort }); } catch {}
+  try { ui.prefs?.setItem(PREFS_KEY, { smart: manage.smart, fields: manage.fields, display: ui.display, view: ui.view, loadAll: !!ui.loadAll, favSort: fav.sort, favFold: fav.fold, labelSort: labelUi.sort }); } catch {}
 }
 
 // ── 껍데기·이벤트 ──
@@ -1030,6 +1044,8 @@ function shellHtml() {
       <main class="fm-main"><div class="fm-head"></div><div class="fm-filterbar"></div><div class="fm-scroll"></div>
         <div class="fm-selbar" role="toolbar" aria-label="고른 봇">
           <button class="fm-count" data-act="show-selection" title="고른 봇 보기"></button>
+          <button class="fm-btn fm-sheet-open fm-norm" data-act="sheet">선택 작업</button>
+          <button class="fm-btn fm-norm" data-act="unhide" hidden>숨긴 선택 해제</button>
           <button class="fm-btn primary fm-pend" data-act="pending-make">${icon('check')}폴더 만들기</button>
           <button class="fm-btn fm-pend" data-act="pending-cancel">취소</button>
           <button class="fm-btn primary fm-norm" data-act="move">${icon('folder')}폴더로 옮기기</button>
@@ -1064,10 +1080,11 @@ async function openSettings() {
          ${[['look', 'palette', '화면'], ['side', 'sidebar', '사이드바'], ['label', 'tag', '라벨'], ['clean', 'box', '정리 · 보관함'], ['load', 'refresh', '불러오기']].map(([k, i, t]) => `<button role="tab" data-tab="${k}">${icon(i)}<span>${t}</span></button>`).join('')}
        </div>
        <div class="fm-set-body">
-         <section data-pane="look">${plusThemesHtml()}</section>
+         <section data-pane="look">${plusThemesHtml()}<span class="fm-label">봇 카드 표시</span>
+         ${[['labels','라벨'],['last','최근 대화'],['creator','제작자']].map(([k,t])=>`<label><input type="checkbox" data-field="${k}" ${(manage.fields[k]??(k==='labels'||k==='last'))?'checked':''}> ${t}　</label>`).join('')}</section>
          <section data-pane="side" hidden>${plusSidebarSettingsHtml(draft)}</section>
          <section data-pane="label" hidden>${labelSettingsHtml(draft)}</section>
-         <section data-pane="clean" hidden>${archiveSettingsHtml(draft)}</section>
+         <section data-pane="clean" hidden>${archiveSettingsHtml(draft)}<label><input type="checkbox" data-field="autoEmpty" ${manage.fields.autoEmpty?'checked':''}> 마지막 봇 이동 시 빈 폴더 정리 기본 허용</label></section>
          <section data-pane="load" hidden><span class="fm-label">봇 정보 불러오기</span>
            <div class="fm-options cols2">
              <button class="fm-option" data-load="lazy">보이는 봇만<small>가볍게 · 기본</small></button>
@@ -1102,7 +1119,7 @@ async function openSettings() {
       labelSettingsBind(modal, draft);
       archiveSettingsBind(modal, draft);
       modal.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => close(null); });
-      modal.querySelector('[data-ok]').onclick = () => close({ loadAll });
+      modal.querySelector('[data-ok]').onclick = () => close({ loadAll, fields: Object.fromEntries([...modal.querySelectorAll('[data-field]')].map(el=>[el.dataset.field,el.checked])) });
       sync();
     },
   );
@@ -1112,12 +1129,13 @@ async function openSettings() {
   await labelSettingsSave(draft);
   await archiveSettingsSave(draft);
   const turnedOn = result.loadAll && !ui.loadAll;
+  manage.fields = result.fields;
   ui.loadAll = result.loadAll;
   savePrefs();
   toast('테마와 설정을 저장했습니다');
   if (turnedOn) startLoadAllIfWanted();
   else if (!ui.loadAll) rosterCancelQueue(); // 뒤에서 읽던 것은 멈추고, 보이는 봇은 다시 요청된다
-  if (!ui.loadAll) renderMain(true);
+  renderMain(true);
 }
 
 async function loadAllNames() {
@@ -1301,11 +1319,12 @@ async function runBotAction(act, id) {
   if (act === 'locate') locateBot(id);
   else if (act === 'star') favToggleStar(id);
   else if (act === 'label') openLabelPicker([id]);
-  else if (act === 'to-root-one') save(`${botName(id) || '봇'} → 폴더 밖`, (o) => moveBotsToRoot(o, [id]));
+  else if (act === 'to-root-one') await reviewedMove(ROOT,[id],true);
   else if (act === 'move') {
+    const expect = JSON.stringify(ui.order);
     const target = await pickFolder('봇 옮기기', { mode: 'move', ids: [id] });
     if (target === '__new__') { ui.selected = new Set([id]); newFolderFromSelection(); }
-    else if (target) save(`${botName(id) || '봇'} → ${folderById(target)?.name || '폴더'}`, (o) => moveBotsToFolder(o, [id], target));
+    else if (target) save(`${botName(id) || '봇'} → ${folderById(target)?.name || '폴더'}`, (o) => moveBotsToFolder(o, [id], target), { expect });
   }
 }
 
@@ -1407,6 +1426,14 @@ function clearSearch() {
 }
 
 const ACTIONS = {
+  smart: smartDialog,
+  'fold-rail': () => { manage.folded=!manage.folded; renderRail(); },
+  split: () => { if (!manage.target) return chooseDestination(); manage.target=''; render(true); },
+  destination: chooseDestination,
+  send: () => reviewedMove(manage.target),
+  sheet: selectionSheet,
+  unhide: () => { const shown=new Set(ui.visible); for(const id of ui.selected)if(!shown.has(id))ui.selected.delete(id); syncSelection(); },
+  invert: () => { for(const id of new Set(ui.visible))ui.selected.has(id)?ui.selected.delete(id):ui.selected.add(id); ui.anchor=null; syncSelection(); },
   'roster-retry': () => { rosterStart(orderBotIds(ui.order)).then(() => { render(true); startLoadAllIfWanted(); }).catch(toastError); renderChrome(); },
   settings: () => openSettings(),
   'settings-top': () => openSettings(),
@@ -1478,7 +1505,11 @@ function bindEvents(root) {
     search.closest('.fm-search')?.classList.toggle('has-val', !!search.value);
     runSearch();
   });
+  root.addEventListener('input', e=>{
+    if(e.target.matches('.fm-find-folder')){manage.filter=e.target.value; manage.folded=false; filterRail();}
+  });
   search.addEventListener('keydown', (e) => {
+    if(e.key==='Enter' && !e.isComposing && !ui.reorder) setQuery(search.value);
     if (e.key === 'Enter' && !e.isComposing && ui.query && !ui.reorder) {
       const cmds = PALETTE_CMDS.filter(([, , t]) => t.toLowerCase().includes(ui.query));
       const fHits = ui.view === VIEW_ALL ? currentModel().folders.filter((f) => (f.name || '').toLowerCase().includes(ui.query)) : [];
@@ -1503,6 +1534,10 @@ function bindEvents(root) {
       }
       return;
     }
+    const smart=t.closest('[data-smart]');
+    if(smart)return useSmart(+smart.dataset.smart);
+    const term=t.closest('[data-term]');
+    if(term)return setQuery(termsOf(ui.query).filter((_,i)=>i!==+term.dataset.term).join(' '));
     const fsort = t.closest('[data-fsort]');
     if (fsort) { ui.folderSort = fsort.dataset.fsort; renderMain(true); return; }
     const flab = t.closest('[data-flab]');
@@ -1638,8 +1673,10 @@ async function openManager() {
     ui.pending = null;
     ui.reorder = null;
     ui.query = '';
+    manage.target=''; manage.filter=''; manage.folded=false;
+    ui.folderLabel=''; ui.folderSort='default';
     await matchHostColorScheme();
-    document.body.innerHTML = `<style>${APP_CSS}${FEATURE_CSS}${FAV_CSS}${PLUS_CSS}</style>${shellHtml()}`;
+    document.body.innerHTML = `<style>${APP_CSS}${FEATURE_CSS}${FAV_CSS}${PLUS_CSS}${MANAGE_CSS}</style>${shellHtml()}`;
     ui.app = document.querySelector('.fm-app');
     saver.onBusy = (busy) => ui.app?.classList.toggle('is-busy', busy);
     bindEvents(document.querySelector('.fm-root'));
