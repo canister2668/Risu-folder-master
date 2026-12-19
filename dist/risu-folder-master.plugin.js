@@ -1,10 +1,10 @@
 //@name risu_folder_master
-//@display-name 📁 Risu 폴더 마스터 v1.4.1
+//@display-name 📁 Risu 폴더 마스터 v1.4.2
 //@api 3.0
-//@version 1.4.1
+//@version 1.4.2
 //@update-url https://raw.githubusercontent.com/canister2668/Risu-folder-master/main/dist/risu-folder-master.plugin.js
 
-// Risu 폴더 마스터 v1.4.1 — RisuAI 봇 폴더 관리 + 사이드바 여러 열 배열
+// Risu 폴더 마스터 v1.4.2 — RisuAI 봇 폴더 관리 + 사이드바 여러 열 배열
 // 소스: https://github.com/canister2668/Risu-folder-master (이 파일은 scripts/build.mjs 가 만든다. 직접 고치지 말 것)
 //
 // Copyright (C) 2026 Canister
@@ -14,7 +14,8 @@
 // RisuAI 공식 플러그인이 아니며, RisuAI 개발자와 관계없습니다.
 (() => {
 'use strict';
-const FM_VERSION = "1.4.1";
+const FM_VERSION = "1.4.2";
+const FM_UPDATE_URL = "https://raw.githubusercontent.com/canister2668/Risu-folder-master/main/dist/risu-folder-master.plugin.js";
 
 // ── src/core/util.js ──
 // 공용 도우미.
@@ -2248,6 +2249,7 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-brand b{display:block;font-size:14.5px;font-weight:750;letter-spacing:-.02em;white-space:nowrap}
 .fm-brand small{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);white-space:nowrap}
 .fm-ver{padding:0 5px;border-radius:5px;background:var(--surface-2);font-size:10px;font-weight:650}
+.fm-ver.new{border:0;color:#fff;background:var(--accent,#7c8cff);cursor:pointer;font:inherit;font-size:10px;font-weight:700}
 
 .fm-search{position:relative;flex:1;min-width:140px;max-width:440px}
 .fm-search>.fm-i{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--faint);width:15px;height:15px;pointer-events:none}
@@ -5790,6 +5792,124 @@ const REORG_CSS = `
 @media (max-width:640px){.fm-rz-axis small{display:none}.fm-rz-locks{max-width:100%;justify-content:flex-start}}
 `;
 
+// ── src/ui/update.js ──
+// 새 버전 알림. RisuAI는 설정 → 플러그인 화면을 열 때만 업데이트를 확인하므로, 켜질 때 직접 확인해 알린다.
+// 공개판(업데이트 주소가 있는 빌드)만 확인한다. 반나절에 한 번 GitHub 의 package.json 버전을 읽고(이 기기에 기억),
+// 더 높으면 새 버전마다 한 번 메인 화면에 알림을 띄우고, 폴더 마스터 창의 버전 표시를 눌러 업데이트 방법을 보게 한다.
+
+const UPD_KEY = 'risuFolderMaster.update';
+const UPD_EVERY = 12 * 3600 * 1000;
+const UPD_PILL_XID = 'risu-folder-master-update';
+const UPD_PILL_CSS = `[x-id="${UPD_PILL_XID}"]{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:2147483000;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 16px;border-radius:14px;background:rgba(22,24,31,.95);color:#eef0f5;font:600 12.5px/1.45 system-ui,-apple-system,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);border:1px solid rgba(124,140,255,.55);cursor:pointer;user-select:none;white-space:nowrap}
+[x-id="${UPD_PILL_XID}"] small{margin-left:8px;font-weight:500;opacity:.7}`;
+const upd = { latest: '', pill: null, doc: null, click: null, timer: null };
+
+function updUrl() {
+  return globalThis.FM_UPDATE_URL_OVERRIDE || FM_UPDATE_URL;
+}
+
+// a 가 b 보다 높은 버전인지(숫자 세 칸 비교).
+function versionNewer(a, b) {
+  const num = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0);
+  const x = num(a);
+  const y = num(b);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+
+async function updFetchLatest() {
+  const url = updUrl().replace(/dist\/[^/]+$/, 'package.json');
+  const res = await Risuai.nativeFetch(url, { method: 'GET' });
+  if (!res || !res.ok) return '';
+  const j = JSON.parse(await res.text());
+  return typeof j.version === 'string' && /^\d+\.\d+\.\d+$/.test(j.version) ? j.version : '';
+}
+
+async function updCheck() {
+  if (!updUrl()) return;
+  let store = null;
+  try { store = await Risuai.getLocalPluginStorage(); } catch {}
+  let saved = null;
+  try { saved = await store?.getItem(UPD_KEY); } catch {}
+  saved = saved && typeof saved === 'object' ? { ...saved } : {};
+  let latest = typeof saved.latest === 'string' ? saved.latest : '';
+  if (!saved.at || Date.now() - saved.at > UPD_EVERY) {
+    try { latest = (await updFetchLatest()) || latest; } catch {}
+    saved.at = Date.now();
+    saved.latest = latest;
+  }
+  upd.latest = versionNewer(latest, FM_VERSION) ? latest : '';
+  if (upd.latest && saved.shown !== upd.latest) {
+    saved.shown = upd.latest;
+    if (!ui.app) await updPillShow();
+  }
+  try { await store?.setItem(UPD_KEY, saved); } catch {}
+  updBadge();
+}
+
+// 폴더 마스터 창의 버전 표시.
+function updVersionHtml() {
+  return upd.latest
+    ? `<button class="fm-ver new" type="button" data-act="update-info" title="새 버전 ${esc(upd.latest)}이 있습니다. 눌러서 업데이트 방법 보기">v${FM_VERSION} → ${esc(upd.latest)}</button>`
+    : `<span class="fm-ver">v${FM_VERSION}</span>`;
+}
+
+function updBadge() {
+  const el = document.querySelector('.fm-brand .fm-ver');
+  if (el) el.outerHTML = updVersionHtml();
+}
+
+function openUpdateInfo() {
+  return openModal(
+    `<h3 id="fm-dialog-title">새 버전 ${esc(upd.latest || '')}</h3>
+     <p class="fm-desc">지금 쓰는 버전은 ${FM_VERSION}입니다.
+RisuAI 설정 → 플러그인에서 「Risu 폴더 마스터」의 업데이트 버튼을 누르면 새 버전으로 바뀝니다.
+업데이트 버튼이 보이지 않으면 GitHub(canister2668/Risu-folder-master)의 dist/risu-folder-master.plugin.js 를 받아 다시 설치하세요. 폴더·그림·기록은 그대로 남습니다.</p>
+     <div class="fm-modal-actions"><button class="fm-btn primary" data-x>확인</button></div>`,
+    (modal, close) => { modal.querySelector('[data-x]').onclick = () => close(null); },
+  );
+}
+
+// 메인 화면 아래쪽 알림. 누르면 폴더 마스터를 열어 업데이트 방법을 보이고, 20초 뒤 저절로 내린다.
+async function updPillShow() {
+  try {
+    const doc = upd.doc || rootDoc || (await Risuai.getRootDocument());
+    if (!doc) return;
+    upd.doc = doc;
+    await setRootStyle(doc, UPD_PILL_XID + '-css', UPD_PILL_CSS);
+    const el = await doc.createElement('div');
+    await el.setAttribute('x-id', UPD_PILL_XID);
+    const body = await doc.querySelector('body');
+    await (body || doc).appendChild(el);
+    await el.setInnerHTML(`📁 Risu 폴더 마스터 새 버전 ${esc(upd.latest)}<small>눌러서 보기</small>`);
+    upd.pill = el;
+    upd.click = await el.addEventListener('click', updPillClick);
+    upd.timer = setTimeout(() => { updPillRemove(); }, 20000);
+  } catch {}
+}
+
+async function updPillRemove() {
+  clearTimeout(upd.timer);
+  const el = upd.pill;
+  upd.pill = null;
+  if (!el) return;
+  try { if (upd.click) await el.removeEventListener('click', upd.click); } catch {}
+  upd.click = null;
+  try { await el.remove(); } catch {}
+  try { if (upd.doc) await setRootStyle(upd.doc, UPD_PILL_XID + '-css', ''); } catch {}
+}
+
+async function updPillClick(ev) {
+  const el = upd.pill;
+  if (!el || !ev) return;
+  let r = null;
+  try { r = await el.getBoundingClientRect(); } catch {}
+  if (!r || ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return;
+  await updPillRemove();
+  await openManager();
+  openUpdateInfo();
+}
+
 // ── src/ui/manage.js ──
 // 검색은 현재 불러온 메타데이터만 사용한다. 저장 조건에는 봇 목록을 복제하지 않는다.
 const manage = { smart: [], fields: {}, target: '', folded: false, filter: '' };
@@ -7099,7 +7219,7 @@ function savePrefs() {
 function shellHtml() {
   return `<div class="fm-root"><div class="fm-app view-${ui.display}">
     <header class="fm-top">
-      <div class="fm-brand"><span class="fm-logo">${icon('folder')}</span><div><b>Risu 폴더 마스터</b><small><span class="fm-ver">v${FM_VERSION}</span><span data-top-summary></span></small></div></div>
+      <div class="fm-brand"><span class="fm-logo">${icon('folder')}</span><div><b>Risu 폴더 마스터</b><small>${updVersionHtml()}<span data-top-summary></span></small></div></div>
       <label class="fm-search">${icon('search')}<input type="search" placeholder="봇·폴더·라벨·명령 검색" aria-label="봇·폴더·라벨·명령 검색"><button class="fm-search-clear" type="button" data-act="clear-search" title="검색 지우기" aria-label="검색 지우기">${icon('close')}</button><button class="fm-kbd fm-only-desktop" type="button" data-act="palette" title="명령 창 (Ctrl+K)" tabindex="-1">Ctrl K</button></label>
       <span class="fm-spacer"></span>
       <span class="fm-busy">저장 중</span>
@@ -7581,6 +7701,7 @@ const ACTIONS = {
   'pending-make-top': () => makePendingFolder(),
   'pending-cancel': () => cancelPendingFolder(),
   rename: () => renameFolder(),
+  'update-info': () => openUpdateInfo(),
   color: () => recolorFolder(),
   image: () => changeFolderImage(),
   'folder-up': () => shiftFolder(-1),
@@ -7761,6 +7882,7 @@ async function matchHostColorScheme() {
 async function openManager() {
   if (fmOpen) return;
   fmOpen = true;
+  updPillRemove();
   ui.session = (ui.session || 0) + 1;
   try {
     await loadPrefs();
@@ -8188,6 +8310,7 @@ async function main() {
       avatars.clear();
       ui.cancelSearch?.();
       try { await rzPillRemove(); } catch {}
+      try { await updPillRemove(); } catch {}
       await removeGridStyle();
       await clearSidebarMark(rootDoc);
       if (rootDoc) { try { await setRootStyle(rootDoc, SHORTCUT_GUARD_XID, ''); } catch {} }
@@ -8195,6 +8318,7 @@ async function main() {
   } catch {}
   await startSidebarGrid();
   try { await shortcutStartup(); } catch {}
+  updCheck().catch(() => {});
   console.log(`[risu-folder-master] v${FM_VERSION} 준비됨`);
 }
 

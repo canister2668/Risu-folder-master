@@ -17,6 +17,7 @@ async function main() {
       avatars.clear();
       ui.cancelSearch?.();
       try { await rzPillRemove(); } catch {}
+      try { await updPillRemove(); } catch {}
       await removeGridStyle();
       await clearSidebarMark(rootDoc);
       if (rootDoc) { try { await setRootStyle(rootDoc, SHORTCUT_GUARD_XID, ''); } catch {} }
@@ -24,6 +25,7 @@ async function main() {
   } catch {}
   await startSidebarGrid();
   try { await shortcutStartup(); } catch {}
+  updCheck().catch(() => {});
   console.log(`[risu-folder-master] v${FM_VERSION} 준비됨`);
 }
 

@@ -49,6 +49,7 @@
     // 템플릿 받기: 시험이 window.__tpl 에 { 파일 경로: base64 } 를 넣어 둔다. 없으면 실패.
     nativeFetch: async (url) => {
       (window.__fetched ||= []).push(url);
+      if (url.includes('package.json')) return window.__pkgVersion ? new Response(JSON.stringify({ version: window.__pkgVersion }), { status: 200 }) : new Response('', { status: 404 });
       const key = url.split('/templates/')[1];
       const b64 = window.__tpl && window.__tpl[key];
       if (!b64 || window.__tplOffline) return new Response('', { status: 404 });

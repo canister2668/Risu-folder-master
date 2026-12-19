@@ -1032,7 +1032,7 @@ function savePrefs() {
 function shellHtml() {
   return `<div class="fm-root"><div class="fm-app view-${ui.display}">
     <header class="fm-top">
-      <div class="fm-brand"><span class="fm-logo">${icon('folder')}</span><div><b>Risu 폴더 마스터</b><small><span class="fm-ver">v${FM_VERSION}</span><span data-top-summary></span></small></div></div>
+      <div class="fm-brand"><span class="fm-logo">${icon('folder')}</span><div><b>Risu 폴더 마스터</b><small>${updVersionHtml()}<span data-top-summary></span></small></div></div>
       <label class="fm-search">${icon('search')}<input type="search" placeholder="봇·폴더·라벨·명령 검색" aria-label="봇·폴더·라벨·명령 검색"><button class="fm-search-clear" type="button" data-act="clear-search" title="검색 지우기" aria-label="검색 지우기">${icon('close')}</button><button class="fm-kbd fm-only-desktop" type="button" data-act="palette" title="명령 창 (Ctrl+K)" tabindex="-1">Ctrl K</button></label>
       <span class="fm-spacer"></span>
       <span class="fm-busy">저장 중</span>
@@ -1514,6 +1514,7 @@ const ACTIONS = {
   'pending-make-top': () => makePendingFolder(),
   'pending-cancel': () => cancelPendingFolder(),
   rename: () => renameFolder(),
+  'update-info': () => openUpdateInfo(),
   color: () => recolorFolder(),
   image: () => changeFolderImage(),
   'folder-up': () => shiftFolder(-1),
@@ -1694,6 +1695,7 @@ async function matchHostColorScheme() {
 async function openManager() {
   if (fmOpen) return;
   fmOpen = true;
+  updPillRemove();
   ui.session = (ui.session || 0) + 1;
   try {
     await loadPrefs();

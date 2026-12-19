@@ -30,6 +30,7 @@ export const SOURCES = [
   'src/ui/labels.js',
   'src/ui/tools.js',
   'src/ui/reorg.js',
+  'src/ui/update.js',
   'src/ui/manage.js',
   'src/ui/app.js',
   'src/ui/drag.js',
@@ -58,7 +59,7 @@ const header = [
 ].join('\n');
 
 const body = SOURCES.map((f) => `// ── ${f} ──\n${readFileSync(join(root, f), 'utf8').trim()}\n`).join('\n');
-const out = `${header}(() => {\n'use strict';\nconst FM_VERSION = ${JSON.stringify(pkg.version)};\n\n${body}})();\n`;
+const out = `${header}(() => {\n'use strict';\nconst FM_VERSION = ${JSON.stringify(pkg.version)};\nconst FM_UPDATE_URL = ${JSON.stringify(process.argv.includes('--release') ? UPDATE_URL : '')};\n\n${body}})();\n`;
 for (const bad of ['\u0000', '$deploy$']) if (out.includes(bad)) throw new Error('bundle contains forbidden text: ' + JSON.stringify(bad));
 mkdirSync(join(root, 'dist'), { recursive: true });
 writeFileSync(join(root, 'dist/risu-folder-master.plugin.js'), out);
