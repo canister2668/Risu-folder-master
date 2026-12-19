@@ -53,8 +53,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
   const ok = (cond, name, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra !== '' ? ' :: ' + JSON.stringify(extra) : ''}`); if (cond) pass++; else process.exitCode = 1; };
   try {
     const { p, errors } = await page(browser);
-    await p.click('[data-act="menu"]');
-    await p.click('.fm-menu [data-act="reorg"]');
+    await p.click('.fm-top [data-act=\"reorg\"]');
     await p.waitForSelector('.fm-rz');
     ok(/분석 0 \/ 6/.test(await p.innerText('[data-rz-an]')), 'starts with nothing analysed for 6 loose bots', await p.innerText('[data-rz-an] b'));
     await p.click('[data-rz-run="need"]');
@@ -81,8 +80,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
     ok(true, 'undo restores');
 
     // 모든 폴더 다시 만들기: 아비도스 폴더는 블루 아카이브로 합쳐 지우고, 동방환유기는 이름 그대로 이어 씀.
-    await p.click('[data-act="menu"]');
-    await p.click('.fm-menu [data-act="reorg"]');
+    await p.click('.fm-top [data-act=\"reorg\"]');
     await p.click('[data-rz-scope="all"]');
     ok(await p.getAttribute('[data-rz-scope="all"]', 'aria-pressed') === 'true' && await p.getAttribute('[data-rz-scope="root"]', 'aria-pressed') === 'false', 'scope toggle follows the choice');
     ok(/분석 6 \/ 30/.test(await p.innerText('[data-rz-an]')), 'all scope counts every bot (ghost excluded)', await p.innerText('[data-rz-an] b'));
@@ -119,8 +117,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 모델 오류는 창에 그대로 보인다.
     const b = await page(browser, () => { window.__llmFail = true; });
-    await b.p.click('[data-act="menu"]');
-    await b.p.click('.fm-menu [data-act="reorg"]');
+    await b.p.click('.fm-top [data-act=\"reorg\"]');
     await b.p.click('[data-rz-run="need"]');
     await b.p.waitForSelector('[data-rz-an] .fm-note.warn');
     ok(/API 키가 없습니다/.test(await b.p.innerText('[data-rz-an] .fm-note')), 'model failure is shown', await b.p.innerText('[data-rz-an] .fm-note'));
@@ -129,8 +126,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 응답이 잘려도 빠진 봇을 작은 묶음으로 다시 물어 모두 채운다. 분석 중 창을 닫아도 계속된다.
     const d = await page(browser, () => { window.__llmCut = true; window.__llmDelay = 400; });
-    await d.p.click('[data-act="menu"]');
-    await d.p.click('.fm-menu [data-act="reorg"]');
+    await d.p.click('.fm-top [data-act=\"reorg\"]');
     await d.p.click('[data-rz-run="need"]');
     await d.p.click('.fm-rz [data-x]');
     await d.p.waitForFunction(() => Object.keys(window.__local.get('risuFolderMaster.profiles')?.by || {}).length === 6, null, { timeout: 15000 });
@@ -143,8 +139,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 스트리밍 응답도 읽는다.
     const f = await page(browser, () => { window.__llmStream = true; });
-    await f.p.click('[data-act="menu"]');
-    await f.p.click('.fm-menu [data-act="reorg"]');
+    await f.p.click('.fm-top [data-act=\"reorg\"]');
     await f.p.click('[data-rz-run="need"]');
     await f.p.waitForFunction(() => /분석 6 \/ 6/.test(document.querySelector('[data-rz-an]')?.innerText || ''));
     ok(true, 'streaming replies are read to the end');
@@ -152,8 +147,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 한 봇 때문에 묶음 전체가 빈 응답이면 반으로 나눠 그 봇만 실패로 남긴다(끝에 한 번 더 묻는다).
     const g = await page(browser, () => { window.__llmBlock = '세리카'; });
-    await g.p.click('[data-act="menu"]');
-    await g.p.click('.fm-menu [data-act="reorg"]');
+    await g.p.click('.fm-top [data-act=\"reorg\"]');
     await g.p.click('[data-rz-run="need"]');
     await g.p.waitForFunction(() => /분류하지 못한 봇/.test(document.querySelector('[data-rz-an]')?.innerText || ''), null, { timeout: 40000 });
     const gt = await g.p.innerText('[data-rz-an]');
@@ -162,8 +156,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 폴더 마스터를 닫아도 분석이 이어지고, RisuAI 화면 위쪽 진행 막대 → 완료 표시 → 누르면 재정리 창이 열린다.
     const e = await page(browser, () => { window.__single = true; window.__singleDelay = 120; window.__llmDelay = 700; });
-    await e.p.click('[data-act="menu"]');
-    await e.p.click('.fm-menu [data-act="reorg"]');
+    await e.p.click('.fm-top [data-act=\"reorg\"]');
     await e.p.click('[data-rz-run="need"]');
     await e.p.click('.fm-rz [data-x]');
     await e.p.click('[data-act="close"]');
@@ -187,8 +180,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 해적판(single): 기기 캐시에만 있는 봇은 소개를 다시 읽고 나서 묻는다.
     const c = await page(browser, () => { window.__single = true; window.__singleDelay = 10; });
-    await c.p.click('[data-act="menu"]');
-    await c.p.click('.fm-menu [data-act="reorg"]');
+    await c.p.click('.fm-top [data-act=\"reorg\"]');
     await c.p.click('[data-rz-run="need"]');
     await c.p.waitForSelector('[data-rz-pick]', { timeout: 15000 });
     ok(await c.p.evaluate(() => window.__llm[0].user.includes('설명: 블루 아카이브 팬봇 설명')), 'single mode reads description before asking');

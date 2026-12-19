@@ -1041,6 +1041,7 @@ function shellHtml() {
         <button data-display="tiles" title="작은 타일" aria-label="작은 타일">${icon('tiles')}</button>
         <button data-display="list" title="목록" aria-label="목록">${icon('list')}</button>
       </div>
+      <button class="fm-btn" data-act="reorg" data-lock title="AI로 봇을 분류해 폴더를 새로 짜거나 바꿉니다">${icon('sparkle')}<span class="fm-text">AI 재정리</span></button>
       <button class="fm-btn" data-act="reorder" data-lock title="끌어서 순서·폴더 옮기기">${icon('move')}<span class="fm-text">순서 편집</span></button>
       <button class="fm-btn pill-undo" data-act="undo-top" data-lock hidden title="방금 변경 되돌리기 (Ctrl+Z)">${icon('undo')}<span class="fm-text">되돌리기</span></button>
       <span class="fm-divider"></span>
@@ -1051,7 +1052,6 @@ function shellHtml() {
           <button data-display="tiles" class="fm-only-mobile">${icon('tiles')}작은 타일</button>
           <button data-display="list" class="fm-only-mobile">${icon('list')}목록</button>
           <h6>정리</h6>
-          <button data-act="reorg">${icon('sparkle')}폴더 재정리 (AI)</button>
           <button data-act="wizard">${icon('wand')}정리 마법사<small data-n="wizard"></small></button>
           <button data-act="dups">${icon('copy')}중복 봇 찾기<small data-n="dups"></small></button>
           <button data-act="archive">${icon('box')}보관함으로 옮기기<small data-n="archive"></small></button>
