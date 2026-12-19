@@ -69,7 +69,17 @@ function fitSignText(ctx, box, text, family) {
   const cands = [];
   if (chars.length <= 5 && h / w > 1.2) cands.push({ lines: chars });
   cands.push({ lines: [text.trim()], spread: chars.length >= 3 && chars.length <= 4 && w / h > 1.8 });
-  if (chars.length >= 3) { const m = Math.ceil(chars.length / 2); cands.push({ lines: [chars.slice(0, m).join(''), chars.slice(m).join('')] }); }
+  const words = text.trim().split(/\s+/);
+  if (words.length >= 2) {
+    // 띄어쓰기가 있으면 가운데에 가장 가까운 칸에서 나눈다(블루 아카이브 → 블루 / 아카이브).
+    let cut = 1;
+    let gap = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const d = Math.abs(words.slice(0, i).join('').length - words.slice(i).join('').length);
+      if (d < gap) { gap = d; cut = i; }
+    }
+    cands.push({ lines: [words.slice(0, cut).join(' '), words.slice(cut).join(' ')] });
+  } else if (chars.length >= 3) { const m = Math.ceil(chars.length / 2); cands.push({ lines: [chars.slice(0, m).join(''), chars.slice(m).join('')] }); }
   let best = null;
   for (const c of cands) {
     let lo = 4;
@@ -121,8 +131,22 @@ function splitAcrossCards(text, n) {
   return parts;
 }
 
+// 내 종이판(에셋)은 RisuAI 에서 읽고, 내장 템플릿은 GitHub 에서 받는다.
+async function readAssetBytes(path) {
+  const raw = await Risuai.readImage(path);
+  if (typeof raw === 'string') {
+    const m = /^data:[^,]*;base64,(.*)$/.exec(raw);
+    if (m) return Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
+    if (raw.startsWith('blob:') || raw.startsWith('data:')) return new Uint8Array(await (await fetch(raw)).arrayBuffer());
+  }
+  const bytes = toBytes(raw);
+  if (!bytes || !bytes.byteLength) throw new Error('종이판 그림을 읽지 못했습니다');
+  return bytes;
+}
+
 async function composeSign(tpl, text) {
-  const [bytes, family] = await Promise.all([fetchTemplateFile(`blank/${tpl.slug}.webp`), loadSignFont()]);
+  const blank = tpl.blank ? readAssetBytes(tpl.blank) : fetchTemplateFile(`blank/${tpl.slug}.webp`);
+  const [bytes, family] = await Promise.all([blank, loadSignFont()]);
   const img = await bytesToImage(bytes);
   const c = document.createElement('canvas');
   c.width = c.height = 512;
@@ -193,7 +217,10 @@ function makeCropper(img, box) {
 function openImagePicker(folder) {
   const st = { tab: 'tpl', cat: '전체', sel: null, editing: false, text: '', mine: null, busy: false, seq: 0 };
   const name = folder.name || '';
-  const tile = (t) => `<button class="fm-ip-tile${st.sel === t ? ' on' : ''}" data-tpl="${t.slug}" title="${esc(t.name)}"><img src="${t.thumb}" alt=""><b>${esc(t.name)}</b></button>`;
+  // 지금 그림이 글씨 아이콘이면 맨 앞에 두고 글씨만 바꿀 수 있게 한다.
+  const cur = signTplFor(folder.imgFile);
+  const findTpl = (slug) => (slug === '@cur' ? cur : TEMPLATES.find((x) => x.slug === slug));
+  const tile = (t) => `<button class="fm-ip-tile${st.sel === t ? ' on' : ''}" data-tpl="${t.slug}" title="${esc(t.name)}"><img src="${t.thumb || ''}" alt=""${t.mine ? ' data-cur-img' : ''}><b>${esc(t.mine ? '지금 그림' : t.name)}</b></button>`;
   return openModal(
     `<div class="fm-ip">
       <div class="fm-ip-head"><h3 id="fm-dialog-title">폴더 그림</h3><small>${esc(name || '이름 없는 폴더')}</small>
@@ -218,7 +245,11 @@ function openImagePicker(folder) {
       // 지금 그림(에셋)을 읽어 큰 칸과 사이드바 칸에 보인다.
       const curThumbs = [...modal.querySelectorAll('[data-cur] .fm-thumb, [data-sb-cur] .fm-thumb')];
       const lazy = curThumbs[0]?.dataset.src;
-      if (lazy) avatars.load(lazy).then((src) => { if (src) curThumbs.forEach((el) => { const i = new Image(); i.src = src; el.replaceChildren(i); }); });
+      if (lazy) avatars.load(lazy).then((src) => {
+        if (!src) return;
+        curThumbs.forEach((el) => { const i = new Image(); i.src = src; el.replaceChildren(i); });
+        if (cur) { cur.thumb = src; modal.querySelectorAll('[data-cur-img]').forEach((i) => { i.src = src; }); }
+      });
 
       const putNew = (node, label) => {
         const big = modal.querySelector('[data-new]');
@@ -268,6 +299,7 @@ function openImagePicker(folder) {
                <p class="fm-ip-hint">빈 종이판에 새로 씁니다. 종이 모양에 맞춰 줄과 크기를 자동으로 맞춥니다(최대 ${SIGN_MAX}자).</p>`
             : `<div class="fm-ip-edit"><div class="fm-ip-nm"><b>${esc(st.sel.name)}</b><small>템플릿 그대로 쓰거나 글씨를 바꿀 수 있어요</small></div><button class="fm-btn" data-edit>${icon('edit')}글씨 바꾸기</button></div>`;
         body.innerHTML = `<div class="fm-ip-chips">${TEMPLATE_CATS.map((c) => `<button data-cat="${c}" class="${c === st.cat ? 'on' : ''}">${c}</button>`).join('')}</div>
+          ${cur && st.cat === '전체' ? `<div class="fm-ip-sec">지금 그림 · 글씨만 바꿀 수 있어요</div><div class="fm-ip-grid">${tile(cur)}</div>` : ''}
           ${rec.length && st.cat === '전체' ? `<div class="fm-ip-sec">"${esc(name)}"에 어울리는 템플릿</div><div class="fm-ip-grid">${rec.map(tile).join('')}</div><div class="fm-ip-sec">전체 ${TEMPLATES.length}</div>` : ''}
           <div class="fm-ip-grid">${list.map(tile).join('')}</div>${edit}`;
         const input = body.querySelector('[data-text]');
@@ -329,12 +361,19 @@ function openImagePicker(folder) {
         if (cat) { st.cat = cat.dataset.cat; renderTpl(); return; }
         const t = e.target.closest('[data-tpl]');
         if (t) {
-          const tpl = TEMPLATES.find((x) => x.slug === t.dataset.tpl);
-          if (st.sel !== tpl) { st.sel = tpl; st.editing = false; }
+          const tpl = findTpl(t.dataset.tpl);
+          if (st.sel !== tpl) {
+            st.sel = tpl;
+            st.editing = !!(tpl && tpl.mine);
+            if (st.editing) st.text = tpl.text || signTextFrom(name);
+          }
           renderTpl(); refreshNew(); return;
         }
-        if (e.target.closest('[data-edit]') && st.sel?.editable !== false) { st.editing = true; st.text = [...name].slice(0, SIGN_MAX).join('') || st.sel.sign || st.sel.name; renderTpl(); refreshNew(); return; }
-        if (e.target.closest('[data-orig]')) { st.editing = false; renderTpl(); refreshNew(); }
+        if (e.target.closest('[data-edit]') && st.sel?.editable !== false) { st.editing = true; st.text = signTextFrom(name) || st.sel.sign || st.sel.name; renderTpl(); refreshNew(); return; }
+        if (e.target.closest('[data-orig]')) {
+          if (st.sel?.mine) { st.text = st.sel.text || ''; renderTpl(); refreshNew(); return; }
+          st.editing = false; renderTpl(); refreshNew();
+        }
       });
       modal.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { st.tab = b.dataset.tab; renderBody(); refreshNew(); }; });
       modal.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => close(null); });
@@ -351,6 +390,7 @@ function openImagePicker(folder) {
           else bytes = await fetchTemplateFile(`${st.sel.slug}.webp`);
           const path = await Risuai.saveAsset(bytes);
           if (!path) throw new Error('그림을 저장하지 못했습니다');
+          if (st.tab === 'tpl') await signRemember(path, st.sel, st.editing ? (st.text || ' ') : (st.sel.sign || st.sel.name));
           close({ path });
         } catch (err) {
           toastError(err);

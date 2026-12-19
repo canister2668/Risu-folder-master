@@ -62,8 +62,8 @@
     pluginStorage: { getItem: async (k) => JSON.parse(JSON.stringify(store.get(k) ?? null)), setItem: async (k, v) => { const c = JSON.parse(JSON.stringify(v)); if (window.__storeLag) setTimeout(() => store.set(k, c), window.__storeLag); else store.set(k, c); } },
     getRootDocument: async () => ({
       querySelectorAll: async (sel) => { const m = /x-id="([^"]+)"/.exec(sel || ''); return window.__rootStyles.filter((el) => !m || !el['x-id'] || el['x-id'] === m[1]); },
-      querySelector: async (s) => (s === 'head' ? { appendChild: async (el) => window.__rootStyles.push(el) } : null),
-      createElement: async () => { const el = { html: '', setAttribute: async (k, v) => { el[k] = v; }, setInnerHTML: async (v) => { el.html = v; }, remove: async () => { window.__rootStyles = window.__rootStyles.filter((x) => x !== el); } }; return el; },
+      querySelector: async (s) => (s === 'head' ? { appendChild: async (el) => window.__rootStyles.push(el) } : s === 'body' ? { appendChild: async (el) => { (window.__rootEls ||= []).push(el); } } : null),
+      createElement: async () => { const el = { html: '', cls: '', setAttribute: async (k, v) => { el[k] = v; }, setInnerHTML: async (v) => { el.html = v; }, setClassName: async (v) => { el.cls = v; }, getBoundingClientRect: async () => ({ left: 0, top: 0, right: 300, bottom: 50 }), addEventListener: async (t, cb) => { (window.__rootClicks ||= []).push(cb); return 'L' + window.__rootClicks.length; }, removeEventListener: async () => {}, remove: async () => { window.__rootStyles = window.__rootStyles.filter((x) => x !== el); window.__rootEls = (window.__rootEls || []).filter((x) => x !== el); } }; return el; },
     }),
   };
   window.__store = store;

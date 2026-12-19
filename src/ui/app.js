@@ -675,9 +675,49 @@ async function moveSelectedToRoot() {
 async function renameFolder(fid = ui.view) {
   const f = folderById(fid);
   if (!f) return;
-  const name = await askText('폴더 이름 바꾸기', { value: f.name || '', confirm: '바꾸기' });
-  if (!name || name === f.name) return;
-  await save(`이름 바꿈: ${name}`, (o) => updateFolder(o, f.id, { name }));
+  const tpl = signTplFor(f.imgFile);
+  if (!tpl) {
+    const name = await askText('폴더 이름 바꾸기', { value: f.name || '', confirm: '바꾸기' });
+    if (!name || name === f.name) return;
+    await save(`이름 바꿈: ${name}`, (o) => updateFolder(o, f.id, { name }));
+    return;
+  }
+  // 글씨 아이콘이면 종이판 글씨도 같이 바꾼다. 글씨 칸을 직접 고치기 전까지는 이름을 따라간다.
+  const got = await askRenameWithSign(f.name || '', tpl.text || '');
+  if (!got) return;
+  const { name, sign } = got;
+  let imgFile = null;
+  if (sign && sign !== tpl.text) {
+    try { imgFile = await signRewrite(tpl, sign); } catch (err) { toastError(err); return; }
+  }
+  if (name === f.name && !imgFile) return;
+  await save(imgFile ? `이름·아이콘 글씨 바꿈: ${name}` : `이름 바꿈: ${name}`, (o) => updateFolder(o, f.id, imgFile ? { name, imgFile } : { name }));
+}
+
+function askRenameWithSign(name, sign) {
+  return openModal(
+    `<h3 id="fm-dialog-title">폴더 이름 바꾸기</h3><div style="height:10px"></div>
+     <input class="fm-field" data-name maxlength="80" value="${esc(name)}" aria-label="폴더 이름">
+     <label class="fm-sign-row"><span>아이콘 글씨</span><input class="fm-field" data-sign maxlength="${SIGN_MAX}" value="${esc(sign)}" aria-label="아이콘 글씨"></label>
+     <p class="fm-desc">폴더 그림의 종이판 글씨도 바꿉니다(최대 ${SIGN_MAX}자). 그대로 두면 그림은 바뀌지 않아요.</p>
+     <div class="fm-modal-actions"><button class="fm-btn" data-x>취소</button><button class="fm-btn primary" data-ok>바꾸기</button></div>`,
+    (modal, close) => {
+      const nameEl = modal.querySelector('[data-name]');
+      const signEl = modal.querySelector('[data-sign]');
+      let follow = true;
+      nameEl.oninput = () => { if (follow) signEl.value = signTextFrom(nameEl.value); };
+      signEl.oninput = () => { follow = false; };
+      const ok = () => {
+        const n = nameEl.value.trim();
+        if (!n) { nameEl.focus(); return; }
+        close({ name: n, sign: signEl.value.trim() });
+      };
+      modal.querySelector('[data-x]').onclick = () => close(null);
+      modal.querySelector('[data-ok]').onclick = ok;
+      [nameEl, signEl].forEach((el) => { el.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok(); } }; });
+      setTimeout(() => { nameEl.focus(); nameEl.select(); }, 0);
+    },
+  );
 }
 
 async function recolorFolder(fid = ui.view) {
@@ -980,7 +1020,7 @@ async function loadPrefs() {
     if (saved && ['recent', 'order'].includes(saved.labelSort)) labelUi.sort = saved.labelSort;
     labelUi.fold = true; // 「내 라벨」 칸은 창을 열 때마다 접힌 상태로 시작한다(펼친 상태를 기억하지 않음)
   } catch {}
-  await favLoad();
+  await Promise.all([favLoad(), signStore.load()]);
 }
 
 function savePrefs() {
@@ -1011,6 +1051,7 @@ function shellHtml() {
           <button data-display="tiles" class="fm-only-mobile">${icon('tiles')}작은 타일</button>
           <button data-display="list" class="fm-only-mobile">${icon('list')}목록</button>
           <h6>정리</h6>
+          <button data-act="reorg">${icon('sparkle')}폴더 재정리 (AI)</button>
           <button data-act="wizard">${icon('wand')}정리 마법사<small data-n="wizard"></small></button>
           <button data-act="dups">${icon('copy')}중복 봇 찾기<small data-n="dups"></small></button>
           <button data-act="archive">${icon('box')}보관함으로 옮기기<small data-n="archive"></small></button>
@@ -1192,7 +1233,7 @@ function locateBot(id) {
 }
 
 // 휴대폰용: 폴더 꾸미기 도구를 글자 버튼으로 모은 창.
-const FOLDER_ITEMS = [['fav-pin', 'star', '즐겨찾기에 고정'], ['image', 'image', '그림 바꾸기'], ['rename', 'edit', '이름 바꾸기'], ['color', 'palette', '색 바꾸기'], ['locate', 'locate', '사이드바에서 찾기'], ['folder-up', 'up', '위로 옮기기'], ['folder-down', 'down', '아래로 옮기기'], ['unfold', 'unfold', '폴더 삭제']];
+const FOLDER_ITEMS = [['fav-pin', 'star', '즐겨찾기에 고정'], ['image', 'image', '그림 바꾸기'], ['rename', 'edit', '이름 바꾸기'], ['color', 'palette', '색 바꾸기'], ['locate', 'locate', '사이드바에서 찾기'], ['folder-up', 'up', '위로 옮기기'], ['folder-down', 'down', '아래로 옮기기'], ['reorg-split', 'sparkle', '이 폴더 나누기 (AI)'], ['unfold', 'unfold', '폴더 삭제']];
 
 function folderItemLabel(act, text, fid) {
   return act === 'fav-pin' && favIsPin(fid) ? '즐겨찾기 고정 해제' : text;
@@ -1208,6 +1249,7 @@ function runFolderAction(act, fid) {
     'folder-down': () => shiftFolder(1, fid),
     unfold: () => unfoldFolder(fid),
     'fav-pin': () => favTogglePin(fid),
+    'reorg-split': () => openReorg({ folderId: fid }),
   }[act];
   run?.();
 }
@@ -1484,6 +1526,7 @@ const ACTIONS = {
   'fav-folder-image': () => shortcutImage(),
   palette: () => openPalette(),
   wizard: () => openWizard(),
+  reorg: () => openReorg(),
   dups: () => openDuplicates(),
   archive: () => openArchive(),
   'archive-snooze': () => archiveSnooze(),
@@ -1676,12 +1719,16 @@ async function openManager() {
     manage.target=''; manage.filter=''; manage.folded=false;
     ui.folderLabel=''; ui.folderSort='default';
     await matchHostColorScheme();
-    document.body.innerHTML = `<style>${APP_CSS}${FEATURE_CSS}${FAV_CSS}${PLUS_CSS}${MANAGE_CSS}</style>${shellHtml()}`;
+    document.body.innerHTML = `<style>${APP_CSS}${FEATURE_CSS}${FAV_CSS}${PLUS_CSS}${REORG_CSS}${MANAGE_CSS}</style>${shellHtml()}`;
     ui.app = document.querySelector('.fm-app');
     saver.onBusy = (busy) => ui.app?.classList.toggle('is-busy', busy);
     bindEvents(document.querySelector('.fm-root'));
     render();
     await Risuai.showContainer('fullscreen');
+    // 폴더 재정리 분석이 도는 중이거나 끝났으면 위쪽 표시를 내리고 창 안에서 알린다.
+    rzPillUpdate();
+    if (rz.last?.unseen && !rz.run) { rz.last.unseen = false; toast(rzLastText(), { error: !!rz.last.failed, ms: 8000, action: { label: '열기', run: () => openReorg() } }); }
+    else if (rz.run) toast(`폴더 재정리 AI 분석 중 · ${rz.run.text}`, { ms: 5000, action: { label: '보기', run: () => openReorg() } });
     clearSidebarMark(rootDoc); // 지난 '찾기' 강조는 새로 열면 지운다(그 사이 순서가 바뀌었을 수 있다)
     rosterStart(orderBotIds(ui.order)).then(() => { render(true); startLoadAllIfWanted(); }).catch((err) => toastError(err));
     // 예전 판이 customCSS에 남긴 그리드 블록은 여기서 옮긴다(db 권한을 이미 받은 시점).
@@ -1719,4 +1766,5 @@ function closeManager() {
   avatars.clear();
   document.body.innerHTML = '';
   Risuai.hideContainer();
+  rzPillUpdate();
 }

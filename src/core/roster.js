@@ -90,7 +90,7 @@ function rosterSaveSoon() {
     // 지금 폴더 배치(characterOrder)에 있는 봇만 남긴다. 지운 봇·빠진 봇은 저장에서 떨어져 계속 쌓이지 않는다.
     const keep = roster.ids.length ? new Set(roster.ids) : null;
     const out = {};
-    for (const [id, c] of roster.chars) if (!keep || keep.has(id)) out[id] = c;
+    for (const [id, c] of roster.chars) if (!keep || keep.has(id)) { const { brief, ...rest } = c; out[id] = rest; }
     try { roster.store.setItem(ROSTER_CACHE_KEY, out); } catch {}
   }, 1500);
 }

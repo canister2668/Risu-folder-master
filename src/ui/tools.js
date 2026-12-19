@@ -569,6 +569,7 @@ async function openStats() {
 
 const PALETTE_CMDS = [
   ['create-folder', 'plus', '새 폴더'],
+  ['reorg', 'sparkle', '폴더 재정리 (AI)'],
   ['wizard', 'wand', '정리 마법사'],
   ['dups', 'copy', '중복 봇 찾기'],
   ['archive', 'box', '보관함으로 옮기기'],

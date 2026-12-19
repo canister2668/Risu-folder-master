@@ -110,6 +110,8 @@ function summarizeCharacter(c) {
     version: [c.additionalData?.character_version, c.characterVersion, c.character_version].find(v => typeof v === 'string' && v.trim() && v !== 'undefined')?.slice(0, 40) || '',
     creator: creator.slice(0, 60),
     tags,
+    // 폴더 재정리용 소개 발췌. 메모리에만 두고 기기 캐시에는 남기지 않는다(rosterSaveSoon).
+    brief: briefOf(c),
   };
 }
 

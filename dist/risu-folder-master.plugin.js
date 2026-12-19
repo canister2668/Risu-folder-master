@@ -1,10 +1,9 @@
 //@name risu_folder_master
-//@display-name 📁 Risu 폴더 마스터 v1.3.0
+//@display-name 📁 Risu 폴더 마스터 v1.4.0
 //@api 3.0
-//@version 1.3.0
-//@update-url https://raw.githubusercontent.com/canister2668/Risu-folder-master/main/dist/risu-folder-master.plugin.js
+//@version 1.4.0
 
-// Risu 폴더 마스터 v1.3.0 — RisuAI 봇 폴더 관리 + 사이드바 여러 열 배열
+// Risu 폴더 마스터 v1.4.0 — RisuAI 봇 폴더 관리 + 사이드바 여러 열 배열
 // 소스: https://github.com/canister2668/Risu-folder-master (이 파일은 scripts/build.mjs 가 만든다. 직접 고치지 말 것)
 //
 // Copyright (C) 2026 Canister
@@ -14,7 +13,7 @@
 // RisuAI 공식 플러그인이 아니며, RisuAI 개발자와 관계없습니다.
 (() => {
 'use strict';
-const FM_VERSION = "1.3.0";
+const FM_VERSION = "1.4.0";
 
 // ── src/core/util.js ──
 // 공용 도우미.
@@ -877,6 +876,311 @@ function recentApply(state, op) {
   return { list: recentTrack(recentNorm(state).list, op.id, op.at) };
 }
 
+// ── src/core/reorg.js ──
+// 폴더 재정리(1.4.0)의 순수 연산: 봇 소개 발췌, AI 분류 요청문·응답 해석, 재정리 계획, 계획 적용.
+// 호스트 API를 부르지 않는다. chars 는 roster.chars 와 같은 Map(id → { name, creator, tags, brief? }).
+// profiles 는 Map(id → { f, g, ip, s, t, h }) — f 형식, g 배경 장르, ip 원작, s 시리즈, t 태그, h 발췌 지문.
+
+const REORG_FORMATS = ['single', 'multi', 'sim'];
+const REORG_GENRES = ['fantasy', 'game-fantasy', 'modern', 'school', 'sf', 'apocalypse', 'horror-mystery', 'wuxia-eastern', 'historical', 'slice-of-life', 'other'];
+// 배경 장르 → 폴더 이름. 'broad' 는 배경 시대로 크게, 'fine' 은 장르 그대로.
+const REORG_GENRE_NAMES = {
+  broad: { fantasy: '판타지', 'game-fantasy': '판타지', modern: '현대물', school: '현대물', 'slice-of-life': '현대물', 'horror-mystery': '현대물', sf: 'SF', apocalypse: 'SF', 'wuxia-eastern': '무협', historical: '시대극·대체역사' },
+  fine: { fantasy: '판타지', 'game-fantasy': '게임 판타지', modern: '현대물', school: '학원물', 'slice-of-life': '일상', 'horror-mystery': '호러·추리', sf: 'SF', apocalypse: '아포칼립스', 'wuxia-eastern': '무협', historical: '시대극·대체역사' },
+};
+const REORG_AXES = ['series', 'ip', 'format', 'genre'];
+const REORG_AXIS_TEXT = { series: '시리즈', ip: '원작', format: '단일 캐릭터', genre: '배경 장르' };
+const REORG_BATCH = 20; // 응답 길이 제한에 걸리지 않게 작게. 잘려 빠진 봇은 더 작은 묶음으로 다시 묻는다.
+const BRIEF_NOTE = 200;
+const BRIEF_DESC = 260;
+
+// 소개글·설명에서 CBS·HTML·마크다운 군더더기를 빼고 앞부분만 남긴다.
+function briefClean(s, max) {
+  let t = typeof s === 'string' ? s : '';
+  if (!t) return '';
+  t = t.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/\{\{[\s\S]*?\}\}/g, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[#*_`>|~=-]{2,}/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return [...t].slice(0, max).join('');
+}
+
+// 캐릭터 원본 → 분류용 발췌(제작자 소개 + 설명). 첫 메시지는 메뉴 코드가 많아 쓰지 않는다.
+function briefOf(c) {
+  if (!c || typeof c !== 'object') return '';
+  const note = briefClean(c.creatorNotes ?? c.creator_notes, BRIEF_NOTE);
+  const desc = briefClean(c.desc ?? c.description, BRIEF_DESC);
+  return [note && `소개: ${note}`, desc && `설명: ${desc}`].filter(Boolean).join(' / ');
+}
+
+// 발췌가 바뀌었는지 볼 짧은 지문.
+function briefHash(name, brief) {
+  const s = `${name || ''}\u0001${brief || ''}`;
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+// 시리즈·원작 이름 비교용 열쇠(공백·기호·대소문자 무시).
+function reorgKey(s) {
+  return String(s || '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+}
+
+function profileNorm(raw, h = '') {
+  if (!raw || typeof raw !== 'object') return null;
+  const f = REORG_FORMATS.includes(raw.f) ? raw.f : 'single';
+  const g = REORG_GENRES.includes(raw.g) ? raw.g : 'other';
+  const str = (v, n) => (typeof v === 'string' ? v.normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, n) : '');
+  let ip = str(raw.ip, 40);
+  if (/^(오리지널|original|none|없음|n\/a|-)$/i.test(ip)) ip = '';
+  let s = str(raw.s, 40);
+  if (/^(없음|none|n\/a|-)$/i.test(s) || (s && reorgKey(s) === reorgKey(ip))) s = '';
+  const t = (Array.isArray(raw.t) ? raw.t : []).map((x) => str(x, 16)).filter(Boolean).slice(0, 3);
+  const out = { f, g, ip, s, t, h: typeof raw.h === 'string' ? raw.h : h };
+  if (raw.x === true) out.x = true; // 이야기 봇이 아님(빈 봇·로어북 보관·도구): 어떤 폴더에도 넣지 않는다
+  return out;
+}
+
+function profilesFromStore(saved) {
+  const out = new Map();
+  const by = saved && typeof saved === 'object' && saved.by && typeof saved.by === 'object' ? saved.by : {};
+  for (const [id, p] of Object.entries(by)) { const n = profileNorm(p); if (n) out.set(id, n); }
+  return out;
+}
+
+function profilesToStore(map, keepIds) {
+  const keep = keepIds ? new Set(keepIds) : null;
+  const by = {};
+  for (const [id, p] of map) if (!keep || keep.has(id)) by[id] = p;
+  return { v: 1, by };
+}
+
+// 분석이 필요한 봇: 분류가 없거나, 지금 발췌가 있고 그 지문이 달라진 봇.
+function reorgNeeds(ids, chars, profiles) {
+  return ids.filter((id) => {
+    const p = profiles.get(id);
+    if (!p) return true;
+    const c = chars.get(id);
+    return !!(c && typeof c.brief === 'string' && p.h && p.h !== briefHash(c.name, c.brief));
+  });
+}
+
+// 같은 작품·시리즈 이름을 묶음 사이에서 똑같이 쓰도록, 이미 나온 이름을 많이 쓴 순으로 건넨다.
+function reorgKnownNames(profiles, max = 60) {
+  const count = new Map();
+  for (const p of profiles.values()) for (const n of [p.ip, p.s]) if (n) count.set(n, (count.get(n) || 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1]).slice(0, max).map(([n]) => n);
+}
+
+function reorgPrompt(items, known = []) {
+  const system = [
+    'You sort RisuAI character bots into folders. For each bot you get a number, its name, creator, tags and a short excerpt of its creator notes and description (mostly Korean).',
+    'Return ONLY a JSON array, one object per bot, no prose, no code fence: [{"i":1,"f":"single","g":"modern","ip":"","s":"","t":["로맨스"]}]',
+    'f (format): "single" = one main character to talk to; "multi" = a small fixed cast; "sim" = simulator or world bot (many NPCs, game system, open scenarios).',
+    `g (setting genre), exactly one of: ${REORG_GENRES.join(', ')}. game-fantasy = status window, dungeon, hunters, game isekai. modern = present day. school = present-day school life is the core. historical = real history or alternate history. other = cannot tell or a tool/empty bot.`,
+    'ip: the source work in its common Korean name when the bot is fan work of an existing anime, game, novel or franchise (e.g. 블루 아카이브, 단간론파, 우마무스메); "" for original bots.',
+    's: the name of an original world or series only when the text clearly names one shared by several bots of the same creator; otherwise "".',
+    't: at most 3 short Korean tags for mood or theme.',
+    'x: true only when the bot is not a story or character at all (empty shell, lorebook holder, helper tool); otherwise omit it.',
+    'Judge from the text. Do not guess a franchise from a generic name. Keep names consistent: if a work or series below matches, copy that exact spelling.',
+  ].join('\n');
+  const lines = items.map((it, n) => {
+    const parts = [`${n + 1}. ${it.name || '이름 없음'}`];
+    if (it.creator) parts.push(`제작자: ${it.creator}`);
+    if (it.tags && it.tags.length) parts.push(`태그: ${it.tags.slice(0, 8).join(', ')}`);
+    if (it.brief) parts.push(it.brief);
+    return parts.join(' | ');
+  });
+  const user = `${known.length ? `Known works/series: ${known.join(', ')}\n\n` : ''}Bots:\n${lines.join('\n')}`;
+  return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+
+// 모델 응답 → Map(번호 → 분류). 생각 블록·코드 울타리·앞뒤 말은 무시한다.
+// 응답이 최대 길이에서 잘려 배열이 닫히지 않아도, 끝까지 쓴 객체는 하나씩 살린다.
+function reorgParse(text, count) {
+  const out = new Map();
+  const s = String(text || '').replace(/<(think|thinking|thoughts)>[\s\S]*?<\/\1>/gi, ' ');
+  // 모델이 흔히 틀리는 JSON: 따옴표 없는 키(x:true), 끝 쉼표.
+  const fix = (t) => t.replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":').replace(/,\s*([\]}])/g, '$1');
+  const parse = (t) => { try { return JSON.parse(t); } catch { try { return JSON.parse(fix(t)); } catch { return null; } } };
+  const take = (raw, k) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+    const i = Number.isInteger(Number(raw.i)) && raw.i !== null && raw.i !== '' ? Number(raw.i) : k;
+    if (!i || i < 1 || i > count || out.has(i)) return;
+    const p = profileNorm(raw);
+    if (p) out.set(i, p);
+  };
+  const a = s.indexOf('[');
+  const b = s.lastIndexOf(']');
+  if (a >= 0 && b > a) {
+    const arr = parse(s.slice(a, b + 1));
+    if (Array.isArray(arr)) { arr.forEach((raw, k) => take(raw, k + 1)); if (out.size) return out; }
+  }
+  // 객체 하나씩: {"i":3,...}. 번호가 있는 객체만 쓴다(순서로 짐작하지 않는다).
+  for (const m of s.matchAll(/\{[^{}]*\}/g)) {
+    const raw = parse(m[0]);
+    if (raw && raw.i !== undefined) take(raw, 0);
+  }
+  return out;
+}
+
+// 재정리 계획.
+// input: { order, profiles, chars, opts }
+//  opts.scope   : 'root'(폴더 밖 봇만) | 'all'(고정하지 않은 폴더를 모두 다시 만들기) | 'folder'(opts.folderId 한 폴더 나누기)
+//  opts.axes    : 쓸 기준의 우선순위(REORG_AXES 중 일부)
+//  opts.min     : 시리즈·원작·새 폴더를 따로 만들 최소 봇 수(기본 2)
+//  opts.fanAll  : 원작 봇이 min 보다 적으면 「2차창작」 한 폴더에 모은다
+//  opts.genreSet: 'broad' | 'fine'
+//  opts.locked  : 손대지 않을 폴더 id 목록(scope 'all')
+//  opts.missing : 지워진 봇 id(대상에서 뺌)
+// 결과: { groups:[{ key, kind, title, ids, folderId, mode:'new'|'reuse'|'add', why }], removed:[{ id, name, n }], left:[id], unknown:[id], targets:[id] }
+function planReorg({ order, profiles, chars, opts = {} }) {
+  const axes = (opts.axes || REORG_AXES).filter((a) => REORG_AXES.includes(a));
+  const min = Math.max(2, Number(opts.min) || 2);
+  const genreNames = REORG_GENRE_NAMES[opts.genreSet] || REORG_GENRE_NAMES.broad;
+  const locked = new Set(opts.locked || []);
+  const folders = order.filter(isFolder);
+  const where = new Map();
+  for (const f of folders) for (const id of f.data) if (!where.has(id)) where.set(id, f.id);
+  const rootIds = order.filter((x) => typeof x === 'string');
+  let targets;
+  let open; // 새로 짜는 폴더(이 폴더의 봇은 모두 대상이고, 계획에 안 쓰이면 지운다)
+  if (opts.scope === 'all') {
+    open = folders.filter((f) => !locked.has(f.id));
+    targets = [...open.flatMap((f) => f.data), ...rootIds];
+  } else if (opts.scope === 'folder') {
+    open = folders.filter((f) => f.id === opts.folderId);
+    targets = open.length ? [...open[0].data] : [];
+  } else {
+    open = [];
+    targets = [...rootIds];
+  }
+  // 지워진 것으로 확인된 봇(빈 자리)은 대상에서 뺀다.
+  const gone = opts.missing instanceof Set ? opts.missing : new Set(opts.missing || []);
+  targets = [...new Set(targets)].filter((id) => !gone.has(id));
+  const unknown = targets.filter((id) => !profiles.get(id));
+  const known = targets.filter((id) => profiles.get(id));
+  const count = { series: new Map(), ip: new Map() };
+  const title = { series: new Map(), ip: new Map() };
+  for (const id of known) {
+    const p = profiles.get(id);
+    for (const [ax, v] of [['series', p.s], ['ip', p.ip]]) {
+      const k = reorgKey(v);
+      if (!k) continue;
+      count[ax].set(k, (count[ax].get(k) || 0) + 1);
+      if (!title[ax].has(k)) title[ax].set(k, v);
+    }
+  }
+  // 1) 봇마다 기준 순서대로 첫 번째로 맞는 묶음을 고른다.
+  const pick = new Map();
+  const bucket = new Map();
+  const put = (id, key, kind, t, why) => {
+    pick.set(id, key);
+    if (!bucket.has(key)) bucket.set(key, { key, kind, title: t, ids: [], why });
+    bucket.get(key).ids.push(id);
+  };
+  for (const id of known) {
+    const p = profiles.get(id);
+    if (p.x) continue;
+    for (const ax of axes) {
+      if (ax === 'series') {
+        const k = reorgKey(p.s);
+        if (k && count.series.get(k) >= min) { put(id, 'series:' + k, 'series', title.series.get(k), '같은 시리즈'); break; }
+      } else if (ax === 'ip') {
+        const k = reorgKey(p.ip);
+        if (!k) continue;
+        if (count.ip.get(k) >= min) { put(id, 'ip:' + k, 'ip', title.ip.get(k), '같은 원작'); break; }
+        if (opts.fanAll !== false) { put(id, 'ip:*', 'ip', '2차창작', '원작 있음'); break; }
+      } else if (ax === 'format') {
+        if (p.f === 'single') { put(id, 'format:single', 'format', '단일봇', '단일 캐릭터'); break; }
+      } else if (ax === 'genre') {
+        const t = genreNames[p.g];
+        if (t) { put(id, 'genre:' + reorgKey(t), 'genre', t, '배경 장르'); break; }
+      }
+    }
+  }
+  // 2) 묶음마다 이어 쓸 기존 폴더를 찾는다. 이름이 같으면 그 폴더.
+  //    모두 다시 만들 때는 이름이 달라도 지금 봇 과반이 이미 들어 있는 폴더를 이어 쓴다(「변환」: 이름·색·그림 유지).
+  const usable = opts.scope === 'all' ? folders.filter((f) => !locked.has(f.id)) : folders;
+  const taken = new Set();
+  const groups = [...bucket.values()].sort((a, b) => b.ids.length - a.ids.length || a.title.localeCompare(b.title, 'ko'));
+  const isOpen = new Set(open.map((f) => f.id));
+  const assign = (g, f) => { taken.add(f.id); g.folderId = f.id; g.mode = isOpen.has(f.id) ? 'reuse' : 'add'; g.from = f.name || ''; };
+  // 2-1) 이름이 같은 폴더를 먼저 모두 정한다(다른 묶음이 과반으로 먼저 가져가지 않게).
+  for (const g of groups) {
+    const f = usable.find((x) => !taken.has(x.id) && reorgKey(x.name) === reorgKey(g.title));
+    if (f) assign(g, f);
+  }
+  // 2-2) 모두 다시 만들 때: 그 폴더 봇의 과반이 이 묶음으로 오면 이어 쓴다(「변환」).
+  if (opts.scope === 'all') {
+    for (const g of groups) {
+      if (g.folderId) continue;
+      const tally = new Map();
+      for (const id of g.ids) { const w = where.get(id); if (w && isOpen.has(w) && !taken.has(w)) tally.set(w, (tally.get(w) || 0) + 1); }
+      const best = [...tally].sort((a, b) => b[1] - a[1])[0];
+      const bf = best && folders.find((x) => x.id === best[0]);
+      if (bf && best[1] * 2 > bf.data.length) assign(g, bf);
+    }
+  }
+  // 2-3) 이름이 겹치는 폴더(SF ↔ SF 판타지). 짧은 쪽이 2글자 이상일 때만.
+  for (const g of groups) {
+    if (g.folderId) continue;
+    const k = reorgKey(g.title);
+    const f = usable.find((x) => {
+      if (taken.has(x.id)) return false;
+      const n = reorgKey(x.name);
+      return n && Math.min([...n].length, [...k].length) >= 2 && (n.includes(k) || k.includes(n));
+    });
+    if (f) assign(g, f);
+  }
+  for (const g of groups) if (!g.folderId) { g.folderId = null; g.mode = 'new'; }
+  // 3) 새 폴더로 만들기엔 작은 묶음은 풀어 둔다(그 봇들은 자리에 남는다). 이미 그 폴더에 있는 봇은 「옮김」에서 뺀다.
+  const left = [];
+  const kept = [];
+  for (const g of groups) {
+    if (g.mode === 'new' && g.ids.length < min) { left.push(...g.ids); continue; }
+    const f = g.folderId ? folders.find((x) => x.id === g.folderId) : null;
+    g.stay = f ? g.ids.filter((id) => f.data.includes(id)).length : 0;
+    if (g.stay === g.ids.length && opts.scope !== 'all') continue; // 바뀌는 것이 없다
+    kept.push(g);
+  }
+  for (const id of known) if (!pick.has(id)) left.push(id);
+  // 4) 모두 다시 만들 때, 이어 쓰지 않는 폴더는 지운다. 그 안에 남는 봇은 폴더 밖으로 나온다.
+  //    한 폴더 나누기에서는 원래 폴더를 지우지 않는다(남는 봇은 그대로 둔다).
+  const reused = new Set(kept.filter((g) => g.mode === 'reuse').map((g) => g.folderId));
+  const removed = opts.scope === 'all' ? open.filter((f) => !reused.has(f.id)).map((f) => ({ id: f.id, name: f.name || '', n: f.data.length })) : [];
+  return { groups: kept, removed, left, unknown, targets };
+}
+
+// 계획 적용. picked: 쓸 묶음 key 집합, names: key → 새 이름, dropRemoved: 다시 짜는 폴더 지우기.
+// 이어 쓰는 폴더의 이름은 바꾸지 않는다(색·그림·이름 그대로, 봇만 바뀜). 묶음에 안 쓰인 대상 봇은 자리에 둔다.
+function applyReorg(order, plan, { picked, names = new Map(), dropRemoved = true } = {}) {
+  let out = cloneOrder(order);
+  const live = new Set(orderBotIds(out));
+  const use = plan.groups.filter((g) => !picked || picked.has(g.key));
+  // 이어 쓰는 폴더부터 채운다. 그래야 그 폴더 봇이 다른 묶음으로 빠져 잠시 비어도 폴더가 사라지지 않는다.
+  const ordered = [...use.filter((g) => g.folderId), ...use.filter((g) => !g.folderId)];
+  let skipped = 0;
+  for (const g of ordered) {
+    if (g.folderId) {
+      const f = findFolder(out, g.folderId)?.folder;
+      if (!f) { skipped++; continue; }
+      const ids = g.ids.filter((id) => live.has(id) && !f.data.includes(id));
+      if (ids.length) out = moveBotsToFolder(out, ids, g.folderId);
+    } else {
+      const ids = g.ids.filter((id) => live.has(id));
+      if (ids.length) out = createFolder(out, names.get(g.key) || g.title, ids).order;
+    }
+  }
+  if (dropRemoved) for (const r of plan.removed) if (findFolder(out, r.id)) out = deleteFolder(out, r.id);
+  return { order: dropEmptyFolders(out), skipped };
+}
+
 // ── src/core/store.js ──
 // 호스트(RisuAI) 읽기·쓰기. 저장은 한 줄로 세워 차례로 하고, 매번 최신 데이터 위에서 고친다.
 
@@ -990,6 +1294,8 @@ function summarizeCharacter(c) {
     version: [c.additionalData?.character_version, c.characterVersion, c.character_version].find(v => typeof v === 'string' && v.trim() && v !== 'undefined')?.slice(0, 40) || '',
     creator: creator.slice(0, 60),
     tags,
+    // 폴더 재정리용 소개 발췌. 메모리에만 두고 기기 캐시에는 남기지 않는다(rosterSaveSoon).
+    brief: briefOf(c),
   };
 }
 
@@ -1311,7 +1617,7 @@ function rosterSaveSoon() {
     // 지금 폴더 배치(characterOrder)에 있는 봇만 남긴다. 지운 봇·빠진 봇은 저장에서 떨어져 계속 쌓이지 않는다.
     const keep = roster.ids.length ? new Set(roster.ids) : null;
     const out = {};
-    for (const [id, c] of roster.chars) if (!keep || keep.has(id)) out[id] = c;
+    for (const [id, c] of roster.chars) if (!keep || keep.has(id)) { const { brief, ...rest } = c; out[id] = rest; }
     try { roster.store.setItem(ROSTER_CACHE_KEY, out); } catch {}
   }, 1500);
 }
@@ -2219,6 +2525,7 @@ body:has(.fm-modal-back) .fm-toast{bottom:auto;top:14px}
 .fm-modal-hd h3{margin:0}
 .fm-modal-hd .fm-x{margin-left:auto}
 .fm-modal .fm-desc{color:var(--muted);font-size:12.5px;margin-bottom:14px;white-space:pre-line;line-height:1.5}
+.fm-modal .fm-sign-row{display:flex;align-items:center;gap:10px;margin:10px 0 6px}.fm-modal .fm-sign-row>span{flex:none;font-size:12.5px;color:var(--muted)}.fm-modal .fm-sign-row>.fm-field{flex:1;min-width:0}
 .fm-modal .fm-field{width:100%;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--bg);outline:none;transition:border-color .14s,box-shadow .14s}
 .fm-modal .fm-field:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
 .fm-modal-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:16px}
@@ -2616,7 +2923,17 @@ function fitSignText(ctx, box, text, family) {
   const cands = [];
   if (chars.length <= 5 && h / w > 1.2) cands.push({ lines: chars });
   cands.push({ lines: [text.trim()], spread: chars.length >= 3 && chars.length <= 4 && w / h > 1.8 });
-  if (chars.length >= 3) { const m = Math.ceil(chars.length / 2); cands.push({ lines: [chars.slice(0, m).join(''), chars.slice(m).join('')] }); }
+  const words = text.trim().split(/\s+/);
+  if (words.length >= 2) {
+    // 띄어쓰기가 있으면 가운데에 가장 가까운 칸에서 나눈다(블루 아카이브 → 블루 / 아카이브).
+    let cut = 1;
+    let gap = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const d = Math.abs(words.slice(0, i).join('').length - words.slice(i).join('').length);
+      if (d < gap) { gap = d; cut = i; }
+    }
+    cands.push({ lines: [words.slice(0, cut).join(' '), words.slice(cut).join(' ')] });
+  } else if (chars.length >= 3) { const m = Math.ceil(chars.length / 2); cands.push({ lines: [chars.slice(0, m).join(''), chars.slice(m).join('')] }); }
   let best = null;
   for (const c of cands) {
     let lo = 4;
@@ -2668,8 +2985,22 @@ function splitAcrossCards(text, n) {
   return parts;
 }
 
+// 내 종이판(에셋)은 RisuAI 에서 읽고, 내장 템플릿은 GitHub 에서 받는다.
+async function readAssetBytes(path) {
+  const raw = await Risuai.readImage(path);
+  if (typeof raw === 'string') {
+    const m = /^data:[^,]*;base64,(.*)$/.exec(raw);
+    if (m) return Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
+    if (raw.startsWith('blob:') || raw.startsWith('data:')) return new Uint8Array(await (await fetch(raw)).arrayBuffer());
+  }
+  const bytes = toBytes(raw);
+  if (!bytes || !bytes.byteLength) throw new Error('종이판 그림을 읽지 못했습니다');
+  return bytes;
+}
+
 async function composeSign(tpl, text) {
-  const [bytes, family] = await Promise.all([fetchTemplateFile(`blank/${tpl.slug}.webp`), loadSignFont()]);
+  const blank = tpl.blank ? readAssetBytes(tpl.blank) : fetchTemplateFile(`blank/${tpl.slug}.webp`);
+  const [bytes, family] = await Promise.all([blank, loadSignFont()]);
   const img = await bytesToImage(bytes);
   const c = document.createElement('canvas');
   c.width = c.height = 512;
@@ -2740,7 +3071,10 @@ function makeCropper(img, box) {
 function openImagePicker(folder) {
   const st = { tab: 'tpl', cat: '전체', sel: null, editing: false, text: '', mine: null, busy: false, seq: 0 };
   const name = folder.name || '';
-  const tile = (t) => `<button class="fm-ip-tile${st.sel === t ? ' on' : ''}" data-tpl="${t.slug}" title="${esc(t.name)}"><img src="${t.thumb}" alt=""><b>${esc(t.name)}</b></button>`;
+  // 지금 그림이 글씨 아이콘이면 맨 앞에 두고 글씨만 바꿀 수 있게 한다.
+  const cur = signTplFor(folder.imgFile);
+  const findTpl = (slug) => (slug === '@cur' ? cur : TEMPLATES.find((x) => x.slug === slug));
+  const tile = (t) => `<button class="fm-ip-tile${st.sel === t ? ' on' : ''}" data-tpl="${t.slug}" title="${esc(t.name)}"><img src="${t.thumb || ''}" alt=""${t.mine ? ' data-cur-img' : ''}><b>${esc(t.mine ? '지금 그림' : t.name)}</b></button>`;
   return openModal(
     `<div class="fm-ip">
       <div class="fm-ip-head"><h3 id="fm-dialog-title">폴더 그림</h3><small>${esc(name || '이름 없는 폴더')}</small>
@@ -2765,7 +3099,11 @@ function openImagePicker(folder) {
       // 지금 그림(에셋)을 읽어 큰 칸과 사이드바 칸에 보인다.
       const curThumbs = [...modal.querySelectorAll('[data-cur] .fm-thumb, [data-sb-cur] .fm-thumb')];
       const lazy = curThumbs[0]?.dataset.src;
-      if (lazy) avatars.load(lazy).then((src) => { if (src) curThumbs.forEach((el) => { const i = new Image(); i.src = src; el.replaceChildren(i); }); });
+      if (lazy) avatars.load(lazy).then((src) => {
+        if (!src) return;
+        curThumbs.forEach((el) => { const i = new Image(); i.src = src; el.replaceChildren(i); });
+        if (cur) { cur.thumb = src; modal.querySelectorAll('[data-cur-img]').forEach((i) => { i.src = src; }); }
+      });
 
       const putNew = (node, label) => {
         const big = modal.querySelector('[data-new]');
@@ -2815,6 +3153,7 @@ function openImagePicker(folder) {
                <p class="fm-ip-hint">빈 종이판에 새로 씁니다. 종이 모양에 맞춰 줄과 크기를 자동으로 맞춥니다(최대 ${SIGN_MAX}자).</p>`
             : `<div class="fm-ip-edit"><div class="fm-ip-nm"><b>${esc(st.sel.name)}</b><small>템플릿 그대로 쓰거나 글씨를 바꿀 수 있어요</small></div><button class="fm-btn" data-edit>${icon('edit')}글씨 바꾸기</button></div>`;
         body.innerHTML = `<div class="fm-ip-chips">${TEMPLATE_CATS.map((c) => `<button data-cat="${c}" class="${c === st.cat ? 'on' : ''}">${c}</button>`).join('')}</div>
+          ${cur && st.cat === '전체' ? `<div class="fm-ip-sec">지금 그림 · 글씨만 바꿀 수 있어요</div><div class="fm-ip-grid">${tile(cur)}</div>` : ''}
           ${rec.length && st.cat === '전체' ? `<div class="fm-ip-sec">"${esc(name)}"에 어울리는 템플릿</div><div class="fm-ip-grid">${rec.map(tile).join('')}</div><div class="fm-ip-sec">전체 ${TEMPLATES.length}</div>` : ''}
           <div class="fm-ip-grid">${list.map(tile).join('')}</div>${edit}`;
         const input = body.querySelector('[data-text]');
@@ -2876,12 +3215,19 @@ function openImagePicker(folder) {
         if (cat) { st.cat = cat.dataset.cat; renderTpl(); return; }
         const t = e.target.closest('[data-tpl]');
         if (t) {
-          const tpl = TEMPLATES.find((x) => x.slug === t.dataset.tpl);
-          if (st.sel !== tpl) { st.sel = tpl; st.editing = false; }
+          const tpl = findTpl(t.dataset.tpl);
+          if (st.sel !== tpl) {
+            st.sel = tpl;
+            st.editing = !!(tpl && tpl.mine);
+            if (st.editing) st.text = tpl.text || signTextFrom(name);
+          }
           renderTpl(); refreshNew(); return;
         }
-        if (e.target.closest('[data-edit]') && st.sel?.editable !== false) { st.editing = true; st.text = [...name].slice(0, SIGN_MAX).join('') || st.sel.sign || st.sel.name; renderTpl(); refreshNew(); return; }
-        if (e.target.closest('[data-orig]')) { st.editing = false; renderTpl(); refreshNew(); }
+        if (e.target.closest('[data-edit]') && st.sel?.editable !== false) { st.editing = true; st.text = signTextFrom(name) || st.sel.sign || st.sel.name; renderTpl(); refreshNew(); return; }
+        if (e.target.closest('[data-orig]')) {
+          if (st.sel?.mine) { st.text = st.sel.text || ''; renderTpl(); refreshNew(); return; }
+          st.editing = false; renderTpl(); refreshNew();
+        }
       });
       modal.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { st.tab = b.dataset.tab; renderBody(); refreshNew(); }; });
       modal.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => close(null); });
@@ -2898,6 +3244,7 @@ function openImagePicker(folder) {
           else bytes = await fetchTemplateFile(`${st.sel.slug}.webp`);
           const path = await Risuai.saveAsset(bytes);
           if (!path) throw new Error('그림을 저장하지 못했습니다');
+          if (st.tab === 'tpl') await signRemember(path, st.sel, st.editing ? (st.text || ' ') : (st.sel.sign || st.sel.name));
           close({ path });
         } catch (err) {
           toastError(err);
@@ -2909,6 +3256,80 @@ function openImagePicker(folder) {
       renderBody();
     },
   );
+}
+
+// ── src/ui/signs.js ──
+// 글씨 아이콘 기록. 빈 종이판에 글씨를 써서 만든 폴더 그림이 어느 종이판에서 왔는지 기억한다.
+// 그래서 나중에 그림 바꾸기의 "글씨 바꾸기"나 폴더 이름 바꾸기에서 글씨만 다시 쓸 수 있다.
+// 기록: img[그림 경로] = { k: 내장 템플릿 slug } 또는 { b: 빈 종이판 에셋 경로, r: 종이 위치(0~1 비율) }, s: 지금 글씨.
+// 서버 플러그인 저장소에 두어 기기끼리 같이 쓴다.
+
+const SIGNS_KEY = 'risuFolderMaster.signs';
+const SIGNS_MAX = 400;
+
+function signsBoxes(r) {
+  return Array.isArray(r) ? r.filter((b) => Array.isArray(b) && b.length === 4 && b.every((n) => typeof n === 'number' && n >= 0 && n <= 1) && b[2] > b[0] && b[3] > b[1]) : [];
+}
+
+function signsNorm(v) {
+  const img = {};
+  const src = v && typeof v === 'object' && v.img && typeof v.img === 'object' ? v.img : {};
+  for (const [path, e] of Object.entries(src)) {
+    if (!path || !e || typeof e !== 'object') continue;
+    const s = typeof e.s === 'string' ? e.s : '';
+    if (typeof e.k === 'string' && e.k) { img[path] = { k: e.k, s }; continue; }
+    const r = signsBoxes(e.r);
+    if (typeof e.b === 'string' && e.b && r.length) img[path] = { b: e.b, r, s };
+  }
+  return { img };
+}
+
+function signsApply(state, op) {
+  const img = { ...state.img };
+  if (op.del) delete img[op.del];
+  if (op.path && op.entry) { delete img[op.path]; img[op.path] = op.entry; }
+  const keys = Object.keys(img);
+  for (const k of keys.slice(0, Math.max(0, keys.length - SIGNS_MAX))) delete img[k];
+  return { img };
+}
+
+const signStore = createSyncStore(SIGNS_KEY, signsNorm, signsApply);
+// 그림 경로 → 글씨를 다시 쓸 수 있는 템플릿(없으면 null).
+function signTplFor(path) {
+  const e = path ? signStore.state.img[path] : null;
+  if (!e) return null;
+  if (e.k) {
+    const t = TEMPLATES.find((x) => x.slug === e.k);
+    return t && t.editable !== false ? { ...t, text: e.s || t.sign || t.name } : null;
+  }
+  return { slug: '@cur', name: e.s || '지금 그림', signs: e.r, blank: e.b, text: e.s, mine: true };
+}
+
+// 템플릿과 글씨로 기록할 값. 완성형(글씨를 못 바꾸는) 템플릿은 기록하지 않는다.
+function signEntry(tpl, text) {
+  if (!tpl || tpl.editable === false) return null;
+  if (tpl.blank) return { b: tpl.blank, r: tpl.signs, s: text };
+  return { k: tpl.slug, s: text };
+}
+
+function signRemember(path, tpl, text) {
+  const entry = signEntry(tpl, text);
+  if (!path || !entry) return Promise.resolve();
+  return signStore.change({ path, entry }).catch(() => {});
+}
+
+// 이름을 종이판 글씨로 줄인다(입력칸과 같이 공백 포함 SIGN_MAX 자).
+function signTextFrom(name) {
+  return [...(name || '').trim()].slice(0, SIGN_MAX).join('').trim();
+}
+
+// 글씨만 다시 써서 새 에셋으로 저장한다. 결과: 새 그림 경로.
+async function signRewrite(tpl, text) {
+  const canvas = await composeSign(tpl, text);
+  const path = await Risuai.saveAsset(await canvasBytes(canvas));
+  if (!path) throw new Error('그림을 저장하지 못했습니다');
+  await signRemember(path, tpl, text);
+  return path;
 }
 
 // ── src/ui/favorites.js ──
@@ -4504,6 +4925,7 @@ async function openStats() {
 
 const PALETTE_CMDS = [
   ['create-folder', 'plus', '새 폴더'],
+  ['reorg', 'sparkle', '폴더 재정리 (AI)'],
   ['wizard', 'wand', '정리 마법사'],
   ['dups', 'copy', '중복 봇 찾기'],
   ['archive', 'box', '보관함으로 옮기기'],
@@ -4852,6 +5274,520 @@ async function archiveSettingsSave(d) {
   const a = plusStore.state.archive;
   if (d.archOn !== a.on || d.archDays !== a.days) await plusStore.change({ k: 'archive', set: { on: d.archOn, days: d.archDays, snooze: d.archOn && !a.on ? 0 : a.snooze } });
 }
+
+// ── src/ui/reorg.js ──
+// 폴더 재정리(1.4.0): AI가 봇 소개를 읽어 시리즈·원작·형식·배경 장르를 붙이고, 그 분류로 폴더를 새로 짜거나 바꾼다.
+// 모델 호출은 플러그인 API v3 runLLMModel(보조 모델 otherAx 또는 메인 모델) 하나만 쓴다. 코어 패치 없음.
+// 분류는 이 기기(getLocalPluginStorage)에만 저장하고, 새 봇이나 소개가 바뀐 봇만 다시 묻는다.
+// 적용은 기존 save 경로라 되돌리기가 되고, 적용 직전 배치를 「배치 기록」에 고정 기록으로 남긴다.
+
+const REORG_PROFILE_KEY = 'risuFolderMaster.profiles';
+const REORG_OPTS_KEY = 'risuFolderMaster.reorg';
+const REORG_DEFAULTS = { axes: ['series', 'ip', 'format', 'genre'], off: [], min: 2, fanAll: true, genreSet: 'broad', model: 'otherAx', locked: [] };
+
+const rz = { profiles: new Map(), loaded: false, opts: { ...REORG_DEFAULTS }, run: null, last: null, listeners: new Set() };
+
+async function reorgLoad() {
+  if (rz.loaded) return;
+  try {
+    rz.profiles = profilesFromStore(await ui.prefs?.getItem(REORG_PROFILE_KEY));
+    const o = await ui.prefs?.getItem(REORG_OPTS_KEY);
+    if (o && typeof o === 'object') {
+      const axes = Array.isArray(o.axes) ? o.axes.filter((a) => REORG_AXES.includes(a)) : [];
+      rz.opts = {
+        ...REORG_DEFAULTS,
+        axes: [...axes, ...REORG_AXES.filter((a) => !axes.includes(a))],
+        off: Array.isArray(o.off) ? o.off.filter((a) => REORG_AXES.includes(a)) : [],
+        min: [2, 3, 5].includes(o.min) ? o.min : 2,
+        fanAll: o.fanAll !== false,
+        genreSet: o.genreSet === 'fine' ? 'fine' : 'broad',
+        model: o.model === 'model' ? 'model' : 'otherAx',
+        locked: Array.isArray(o.locked) ? o.locked.filter((x) => typeof x === 'string') : [],
+      };
+    }
+  } catch {}
+  rz.loaded = true;
+}
+
+function reorgSaveProfiles() {
+  // 지금 배치에 있는 봇만 남겨 지운 봇 기록이 쌓이지 않게 한다.
+  try { ui.prefs?.setItem(REORG_PROFILE_KEY, profilesToStore(rz.profiles, orderBotIds(ui.order))); } catch {}
+}
+
+function reorgSaveOpts() {
+  try { ui.prefs?.setItem(REORG_OPTS_KEY, rz.opts); } catch {}
+}
+
+// 분류 요청 전에 소개 발췌가 필요하다. 기기 캐시에는 발췌가 없으므로 그런 봇은 다시 읽는다.
+// 폴더 마스터를 닫아도 이어지도록 창 세대(roster.gen)와 상관없이 직접 읽는다(동시 요청 3개 제한은 같이 씀).
+async function reorgEnsureBrief(ids, onTick, stopped) {
+  const need = ids.filter((id) => typeof roster.chars.get(id)?.brief !== 'string');
+  if (!need.length) return;
+  if (roster.mode === 'full') {
+    onTick('봇 소개 읽는 중', 0);
+    const db = await readDatabase(['characters']);
+    rosterFill(Array.isArray(db.characters) ? db.characters : []);
+    return;
+  }
+  if (roster.mode !== 'single') throw new Error('봇 정보를 읽을 방법을 확인하지 못했습니다. 폴더 마스터를 닫았다 다시 열어 주세요');
+  const todo = [...need];
+  let n = 0;
+  const one = async (id) => {
+    await rosterAcquire();
+    try {
+      const c = await Risuai.getCharacterFromIndex(id);
+      if (c && c.chaId === id) roster.chars.set(id, summarizeCharacter(c));
+      else if (c === null || c === undefined) roster.missing.add(id);
+    } catch {} finally { rosterRelease(); }
+  };
+  const worker = async () => {
+    while (todo.length && !stopped()) {
+      await one(todo.shift());
+      n++;
+      onTick(`봇 소개 읽는 중 ${n} / ${need.length}`, n / need.length);
+    }
+  };
+  onTick(`봇 소개 읽는 중 0 / ${need.length}`, 0);
+  await Promise.all(Array.from({ length: Math.min(ROSTER_LIMIT, need.length) }, worker));
+  rosterSaveSoon();
+}
+
+// 스트리밍 응답(플러그인 제공 모델 등)은 끝까지 읽어 글로 만든다. 조각은 누적 글({"0": 지금까지})이거나 문자열이다.
+async function reorgReadStream(stream) {
+  const rd = stream.getReader();
+  let acc = '';
+  let last = '';
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    if (typeof value === 'string') acc += value;
+    else if (value && typeof value === 'object') {
+      const v = value['0'] ?? Object.values(value).find((x) => typeof x === 'string');
+      if (typeof v === 'string') last = v;
+    }
+  }
+  return last || acc;
+}
+
+async function reorgCallModel(messages) {
+  if (typeof Risuai.runLLMModel !== 'function') throw new Error('이 RisuAI에서는 플러그인이 모델을 부를 수 없습니다(runLLMModel 없음)');
+  const r = await Risuai.runLLMModel({ mode: rz.opts.model, messages, allowPlugins: true });
+  if (r && r.type === 'success' && typeof r.result === 'string') return r.result;
+  if (r && r.type === 'streaming' && r.result && typeof r.result.getReader === 'function') return reorgReadStream(r.result);
+  const why = r && typeof r.result === 'string' ? r.result.replace(/\s+/g, ' ').slice(0, 160) : `응답 없음${r && r.type ? ` (${r.type})` : ''}`;
+  throw new Error(`모델 호출 실패: ${why}`);
+}
+
+const REORG_BUSY_RE = /429|rate.?limit|resource.?exhausted|quota|overload|too many|unavailable|503|502|timeout|timed out/i;
+
+// ids 를 작은 묶음으로 분류한다. 묶음마다 저장하므로 중간에 멈춰도 한 만큼은 남는다.
+//  · 응답이 일부만 오거나(길이 제한) 아무것도 못 받으면(차단·빈 응답) 그 묶음을 반으로 나눠 다시 묻는다(1개까지).
+//  · 429·과부하 같은 오류는 잠시 쉬었다가 같은 묶음을 다시 묻는다.
+//  · 다 돈 뒤 실패한 봇은 잠시 뒤 한 번 더 작은 묶음으로 묻는다.
+async function reorgAnalyze(ids, onTick, stopped) {
+  await reorgEnsureBrief(ids, onTick, stopped);
+  let done = 0;
+  const failedIds = [];
+  const errors = [];
+  const noteErr = (m) => { if (m && !errors.includes(m)) { errors.push(m); if (errors.length > 3) errors.shift(); } };
+  const total = ids.length;
+  const sleep = async (ms) => { const end = Date.now() + ms; while (Date.now() < end && !stopped()) await new Promise((r) => setTimeout(r, 250)); };
+  const tick = () => onTick(`AI 분류 중 ${done} / ${total}${failedIds.length ? ` · 실패 ${failedIds.length}` : ''}`, (done + failedIds.length) / total, errors[errors.length - 1] || '');
+  const chunk = (list, size) => { const out = []; for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size)); return out; };
+  const runQueue = async (queue) => {
+    while (queue.length) {
+      if (stopped()) return;
+      const raw = queue.shift();
+      const batch = raw.filter((id) => roster.chars.get(id));
+      for (const id of raw) if (!batch.includes(id)) { failedIds.push(id); noteErr('봇 정보를 읽지 못함'); }
+      if (!batch.length) continue;
+      tick();
+      const items = batch.map((id) => { const c = roster.chars.get(id); return { name: c.name, creator: c.creator, tags: c.tags, brief: c.brief || '' }; });
+      let got = new Map();
+      let busy = 0;
+      let hard = false; // 호출 자체가 실패(키·권한 등): 나눠 물어도 소용없다
+      for (let attempt = 0; attempt < 4 && !got.size; attempt++) {
+        if (stopped()) return;
+        try {
+          const text = await reorgCallModel(reorgPrompt(items, reorgKnownNames(rz.profiles)));
+          hard = false;
+          got = reorgParse(text, batch.length);
+          if (!got.size) { noteErr(text.trim() ? '응답에서 분류를 찾지 못함' : '빈 응답'); break; }
+        } catch (err) {
+          const m = err?.message || String(err);
+          if (/runLLMModel 없음/.test(m)) throw err;
+          noteErr(m);
+          hard = true;
+          if (REORG_BUSY_RE.test(m) && busy < 3) { busy++; tick(); await sleep(8000 * busy); attempt--; continue; }
+          if (attempt >= 1) break;
+        }
+      }
+      const missing = [];
+      batch.forEach((id, k) => {
+        const p = got.get(k + 1);
+        if (!p) { missing.push(id); return; }
+        const c = roster.chars.get(id);
+        rz.profiles.set(id, { ...p, h: briefHash(c.name, c.brief || '') });
+        done++;
+      });
+      if (got.size) reorgSaveProfiles();
+      if (!missing.length) continue;
+      if (batch.length > 1 && !hard) queue.unshift(...chunk(missing, Math.ceil(batch.length / 2)));
+      else failedIds.push(...missing);
+      tick();
+    }
+  };
+  await runQueue(chunk(ids, REORG_BATCH));
+  // 실패한 봇은 잠시 쉬었다가 한 번 더(일시 오류 대비).
+  if (failedIds.length && done && !stopped()) {
+    const again = failedIds.splice(0).filter((id) => roster.chars.get(id));
+    onTick(`실패한 봇 ${again.length}개 다시 묻기 전 잠시 쉬는 중`, (done) / total, errors[errors.length - 1] || '');
+    await sleep(10000);
+    await runQueue(chunk(again, 5));
+  }
+  if (!done && errors.length) throw new Error(errors[errors.length - 1]);
+  return { done, failed: failedIds.length, err: failedIds.length ? errors.join(' / ') : '' };
+}
+
+// 분석은 창과 따로 돈다. 창이나 폴더 마스터를 닫아도 계속되고, 그동안 RisuAI 화면 위쪽에 진행 막대를 띄운다.
+// 끝나면 「완료」 표시를 남기고, 누르면 폴더 마스터의 재정리 창을 연다. 「중단」을 누를 때만 멈춘다.
+function reorgRunning() { return !!rz.run; }
+
+function reorgNotify() {
+  for (const f of [...rz.listeners]) { try { f(); } catch {} }
+  rzPillUpdate();
+}
+
+async function reorgStartRun(ids) {
+  if (rz.run || !ids.length) return;
+  rz.run = { text: '준비 중', frac: 0, stop: false, total: ids.length };
+  rz.last = null;
+  reorgNotify();
+  try {
+    const r = await reorgAnalyze(ids, (t, f, e) => { if (rz.run) { rz.run.text = t; if (typeof f === 'number') rz.run.frac = Math.max(0, Math.min(1, f)); if (e !== undefined) rz.run.err = e; reorgNotify(); } }, () => !rz.run || rz.run.stop);
+    rz.last = { done: r.done, failed: r.failed, err: r.err, stopped: !!rz.run?.stop };
+  } catch (err) {
+    rz.last = { done: 0, failed: ids.length, err: err?.message || String(err) };
+  }
+  rz.last.unseen = true;
+  rz.run = null;
+  reorgNotify();
+  if (!rz.listeners.size && ui.app) {
+    rz.last.unseen = false;
+    rzPillUpdate();
+    toast(rzLastText(), { error: !!rz.last.failed, ms: 6000, action: { label: '열기', run: () => openReorg() } });
+  }
+}
+
+function rzLastText() {
+  const L = rz.last;
+  if (!L) return '';
+  if (!L.done && L.err) return `AI 분석 실패: ${L.err}`;
+  return `${L.stopped ? 'AI 분석 멈춤' : 'AI 분석 완료'} · ${L.done}개${L.failed ? ` · 실패 ${L.failed}` : ''}`;
+}
+
+// ── RisuAI 화면 위 진행 표시(메인 문서, mainDom 권한) ──
+// v3 SafeElement 의 클릭 리스너는 문서 전체에 붙고 좌표만 오므로 상자 영역을 직접 비교한다.
+// CSS는 setInnerHTML(DOMPurify)을 거치므로 꺾쇠·앰퍼샌드를 쓰지 않는다.
+const RZ_PILL_XID = 'risu-folder-master-progress';
+const RZ_PILL_CSS = `[x-id="${RZ_PILL_XID}"]{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483000;width:300px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:9px 14px 10px;border-radius:14px;background:rgba(22,24,31,.95);color:#eef0f5;font:600 12.5px/1.45 system-ui,-apple-system,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);cursor:pointer;user-select:none}
+[x-id="${RZ_PILL_XID}"] .fmrz-row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+[x-id="${RZ_PILL_XID}"] .fmrz-row small{font-weight:500;opacity:.7;white-space:nowrap}
+[x-id="${RZ_PILL_XID}"] .fmrz-track{margin-top:7px;height:5px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}
+[x-id="${RZ_PILL_XID}"] .fmrz-fill{height:100%;border-radius:99px;background:#7c8cff}
+[x-id="${RZ_PILL_XID}"].fmrz-ok .fmrz-fill{background:#46c08a}
+[x-id="${RZ_PILL_XID}"].fmrz-bad .fmrz-fill{background:#e0a03c}`;
+const rzPill = { el: null, doc: null, click: null, chain: Promise.resolve(), html: '' };
+
+function rzPillHtml() {
+  if (rz.run) {
+    const pct = Math.round((rz.run.frac || 0) * 100);
+    return `<div class="fmrz-row"><span>📁 폴더 재정리 · ${esc(rz.run.stop ? '멈추는 중' : rz.run.text)}</span><small>${pct}%</small></div><div class="fmrz-track"><div class="fmrz-fill" style="width:${pct}%"></div></div>`;
+  }
+  if (rz.last?.unseen) {
+    return `<div class="fmrz-row"><span>📁 ${esc(rzLastText())}</span><small>눌러서 보기</small></div><div class="fmrz-track"><div class="fmrz-fill" style="width:100%"></div></div>`;
+  }
+  return '';
+}
+
+function rzPillUpdate() {
+  rzPill.chain = rzPill.chain.then(rzPillSync, rzPillSync);
+}
+
+async function rzPillSync() {
+  // 폴더 마스터가 열려 있으면 창 안에서 보이므로 위쪽 표시는 내린다.
+  const html = ui.app ? '' : rzPillHtml();
+  if (html === rzPill.html && (!!rzPill.el === !!html)) return;
+  rzPill.html = html;
+  try {
+    if (!html) { await rzPillRemove(); return; }
+    if (!rzPill.doc) rzPill.doc = rootDoc || (await Risuai.getRootDocument());
+    const doc = rzPill.doc;
+    if (!doc) return;
+    if (!rootDoc) rootDoc = doc;
+    await setRootStyle(doc, RZ_PILL_XID + '-css', RZ_PILL_CSS);
+    if (!rzPill.el) {
+      const el = await doc.createElement('div');
+      await el.setAttribute('x-id', RZ_PILL_XID);
+      const body = await doc.querySelector('body');
+      await (body || doc).appendChild(el);
+      rzPill.el = el;
+      rzPill.click = await el.addEventListener('click', rzPillClick);
+    }
+    await rzPill.el.setInnerHTML(html);
+    const cls = rz.run ? '' : rz.last?.failed ? 'fmrz-bad' : 'fmrz-ok';
+    try { await rzPill.el.setClassName(cls); } catch {}
+  } catch {}
+}
+
+async function rzPillRemove() {
+  const el = rzPill.el;
+  rzPill.el = null;
+  if (!el) return;
+  try { if (rzPill.click) await el.removeEventListener('click', rzPill.click); } catch {}
+  rzPill.click = null;
+  try { await el.remove(); } catch {}
+  try { if (rzPill.doc) await setRootStyle(rzPill.doc, RZ_PILL_XID + '-css', ''); } catch {}
+}
+
+async function rzPillClick(ev) {
+  const el = rzPill.el;
+  if (!el || !ev) return;
+  let r = null;
+  try { r = await el.getBoundingClientRect(); } catch {}
+  if (!r || ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return;
+  if (rz.last) rz.last.unseen = false;
+  await openManager();
+  openReorg();
+}
+
+const REORG_GENRE_TEXT = { fantasy: '판타지', 'game-fantasy': '게임 판타지', modern: '현대', school: '학원', sf: 'SF', apocalypse: '아포칼립스', 'horror-mystery': '호러·추리', 'wuxia-eastern': '무협', historical: '역사', 'slice-of-life': '일상', other: '기타' };
+const REORG_FORMAT_TEXT = { single: '단일', multi: '여럿', sim: '시뮬' };
+
+function reorgBotTitle(id) {
+  const p = rz.profiles.get(id);
+  if (!p) return '아직 분석 안 됨';
+  return [REORG_FORMAT_TEXT[p.f], REORG_GENRE_TEXT[p.g], p.ip && `원작 ${p.ip}`, p.s && `시리즈 ${p.s}`, ...p.t].filter(Boolean).join(' · ');
+}
+
+function reorgMini(id) {
+  return miniBot(id).replace('class="fm-minibot"', `class="fm-minibot" title="${esc(reorgBotTitle(id))}"`);
+}
+
+async function openReorg({ folderId = null } = {}) {
+  await reorgLoad();
+  if (rz.last) rz.last.unseen = false;
+  const st = {
+    scope: folderId && folderById(folderId) ? 'folder' : 'root',
+    folderId,
+    picked: null, // null = 모두
+    names: new Map(),
+  };
+  const o = rz.opts;
+  const plan = () => planReorg({
+    order: ui.order,
+    profiles: rz.profiles,
+    chars: roster.chars,
+    opts: { scope: st.scope, folderId: st.folderId, axes: o.axes.filter((a) => !o.off.includes(a)), min: o.min, fanAll: o.fanAll, genreSet: o.genreSet, locked: o.locked, missing: roster.missing },
+  });
+  let cur = plan();
+  const isOn = (g) => !st.picked || st.picked.has(g.key);
+  const seg = (attr, list, val) => `<div class="fm-fav-sort" role="group">${list.map(([k, t]) => `<button data-${attr}="${k}" class="${String(val) === String(k) ? 'on' : ''}" aria-pressed="${String(val) === String(k)}">${t}</button>`).join('')}</div>`;
+  const srcFolder = () => (st.folderId ? folderById(st.folderId) : null);
+
+  const analyzeHtml = () => {
+    const need = reorgNeeds(cur.targets, roster.chars, rz.profiles);
+    const have = cur.targets.length - cur.unknown.length;
+    if (rz.run) return `<div class="fm-rz-run"><span class="fm-spin"></span><span data-tick>${esc(rz.run.stop ? '멈추는 중… (지금 묶음이 끝나면 멈춥니다)' : rz.run.text)}</span><span class="fm-spacer"></span><button class="fm-btn fm-sm" data-rz-stop${rz.run.stop ? ' disabled' : ''}>중단</button></div>${rz.run.err ? `<p class="fm-note warn" data-rz-err><small>최근 오류: ${esc(rz.run.err)}</small></p>` : ''}<p class="fm-rz-priv">창이나 폴더 마스터를 닫아도 분석은 계속됩니다. 그동안 RisuAI 화면 위쪽에 진행 막대가 뜨고, 끝나면 완료 표시가 남습니다.</p>`;
+    const L = rz.last;
+    const lastNote = !L ? '' : L.done || L.failed ? `<p class="fm-note${L.failed ? ' warn' : ''}">${L.stopped ? '분석을 멈췄습니다. ' : ''}이번에 분류한 봇 ${L.done}개${L.failed ? ` · 분류하지 못한 봇 ${L.failed}개 — 「AI로 분석」을 다시 누르면 그 봇만 다시 묻습니다` : ''}${L.err ? `<br><small>${esc(L.err)}</small>` : ''}</p>` : '';
+    return `<div class="fm-rz-an">
+      <div class="fm-rz-an-t"><b>분석 ${have} / ${cur.targets.length}</b><small>${need.length ? `새 봇·소개가 바뀐 봇 ${need.length}개는 아직 분류가 없거나 낡았습니다` : '대상 봇을 모두 분석했습니다'}</small></div>
+      <button class="fm-btn${need.length ? ' primary' : ''} fm-sm" data-rz-run="need"${need.length ? '' : ' disabled'}>${icon('sparkle')}AI로 분석${need.length ? ` ${need.length}개` : ''}</button>
+      <button class="fm-btn ghost fm-sm" data-rz-run="all"${cur.targets.length ? '' : ' disabled'}>모두 다시</button>
+    </div>
+    <div class="fm-rz-line"><span>쓸 모델</span>${seg('rz-model', [['otherAx', '보조 모델'], ['model', '메인 모델']], o.model)}</div>
+    ${lastNote}`;
+  };
+
+  const rulesHtml = () => {
+    const rows = o.axes.map((a, i) => {
+      const on = !o.off.includes(a);
+      return `<div class="fm-rz-axis${on ? '' : ' off'}"><button class="fm-lrow ${on ? 'on' : ''}" data-rz-axis="${a}" role="checkbox" aria-checked="${on}" aria-label="${REORG_AXIS_TEXT[a]} 쓰기"><span class="fm-cb"></span></button>
+        <i>${i + 1}</i><b>${REORG_AXIS_TEXT[a]}</b><small>${{ series: '같은 시리즈 봇이 여럿이면 그 시리즈 폴더', ip: '같은 원작 봇이 여럿이면 원작 폴더', format: '캐릭터 하나와 대화하는 봇은 「단일봇」', genre: '나머지는 배경 장르 폴더' }[a]}</small>
+        <button class="fm-btn ghost fm-icon fm-sm" data-rz-up="${a}" ${i ? '' : 'disabled'} aria-label="${REORG_AXIS_TEXT[a]} 위로">${icon('up')}</button></div>`;
+    }).join('');
+    return `<div class="fm-rz-axes">${rows}</div>
+      <div class="fm-rz-line"><span>따로 폴더를 만들 최소 봇 수</span>${seg('rz-min', [[2, '2개'], [3, '3개'], [5, '5개']], o.min)}</div>
+      <div class="fm-rz-line"><span>장르 폴더</span>${seg('rz-genre', [['broad', '크게(현대·판타지·SF·무협·역사)'], ['fine', '자세히']], o.genreSet)}</div>
+      <div class="fm-rz-line"><span>원작 봇이 적으면 「2차창작」에 모으기</span>${favSwitchHtml(o.fanAll, 'data-rz-fan', '원작 봇 모으기')}</div>
+      ${st.scope === 'all' ? `<div class="fm-rz-line top"><span>고정할 폴더<small>손대지 않고 그대로 둡니다</small></span><div class="fm-rz-locks">${currentModel().folders.map((f) => `<button class="fm-chip${o.locked.includes(f.id) ? ' on' : ''}" data-rz-lock="${esc(f.id)}" aria-pressed="${o.locked.includes(f.id)}">${esc(f.name || '이름 없음')} <small>${f.data.length}</small></button>`).join('')}</div></div>` : ''}`;
+  };
+
+  const groupHtml = (g) => {
+    const on = isOn(g);
+    const f = g.folderId ? folderById(g.folderId) : null;
+    const thumb = f ? folderThumb(f) : `<span class="fm-thumb" style="--c:${FOLDER_HEX.default}">${icon('plus')}</span>`;
+    const title = f ? f.name || '이름 없음' : st.names.get(g.key) || g.title;
+    const badge = g.mode === 'new' ? '새 폴더' : g.mode === 'reuse' ? (reorgKey(f?.name) === reorgKey(g.title) ? '다시 채움' : `「${g.title}」로 변환`) : '있는 폴더에 추가';
+    const moved = g.ids.length - (g.stay || 0);
+    return `<section class="fm-wz${on ? '' : ' off'}"><div class="fm-wz-h"><button class="fm-lrow ${on ? 'on' : ''}" data-rz-pick="${esc(g.key)}" role="checkbox" aria-checked="${on}" aria-label="이 폴더 쓰기"><span class="fm-cb"></span></button>${thumb}
+      <div class="fm-wz-t"><b>${esc(title)} <small>(${esc(badge)})</small></b><small>봇 ${g.ids.length}개${g.stay ? ` · 그대로 ${g.stay} · 옮김 ${moved}` : ''}</small></div>
+      ${f ? '' : `<button class="fm-btn ghost fm-icon" data-rz-name="${esc(g.key)}" title="새 폴더 이름 바꾸기" aria-label="새 폴더 이름 바꾸기">${icon('edit')}</button>`}<span class="fm-why">${esc(g.why)}</span></div>
+      <div class="fm-minis">${g.ids.slice(0, 6).map(reorgMini).join('')}${g.ids.length > 6 ? `<span class="fm-minibot more">+${g.ids.length - 6}개 더</span>` : ''}</div></section>`;
+  };
+
+  const previewHtml = () => {
+    if (!cur.targets.length) return `<div class="fm-empty">${st.scope === 'root' ? '폴더 밖 봇이 없습니다' : '대상 봇이 없습니다'}</div>`;
+    if (cur.unknown.length === cur.targets.length) return '<div class="fm-empty">먼저 「AI로 분석」을 눌러 봇을 분류해 주세요</div>';
+    const parts = [];
+    parts.push(cur.groups.map(groupHtml).join('') || '<div class="fm-empty">이 기준으로는 바꿀 것이 없습니다</div>');
+    const drop = cur.removed;
+    if (drop.length) {
+      const out = rzRootCount();
+      parts.push(`<p class="fm-note warn">지워지는 폴더 ${drop.length}개: ${esc(drop.slice(0, 8).map((r) => `${r.name || '이름 없음'}(${r.n})`).join(', '))}${drop.length > 8 ? ` 외 ${drop.length - 8}개` : ''}${out ? ` · 어디에도 안 들어가는 봇 ${out}개는 폴더 밖으로 나옵니다` : ''}</p>`);
+    }
+    if (cur.left.length) parts.push(`<details class="fm-rz-left"><summary>그대로 두는 봇 ${cur.left.length}개 <small>(맞는 묶음이 없거나 너무 작음)</small></summary><div class="fm-minis">${cur.left.slice(0, 40).map(reorgMini).join('')}${cur.left.length > 40 ? `<span class="fm-minibot more">+${cur.left.length - 40}개 더</span>` : ''}</div></details>`);
+    if (cur.unknown.length) parts.push(`<p class="fm-note">아직 분석하지 않은 봇 ${cur.unknown.length}개는 계획에서 빠지고 자리를 지킵니다.</p>`);
+    return parts.join('');
+  };
+
+  // 지워지는 폴더에서 어느 묶음에도 안 들어가 폴더 밖으로 나오는 봇 수.
+  const rzRootCount = () => {
+    const into = new Set(cur.groups.filter(isOn).flatMap((g) => g.ids));
+    const gone = new Set(cur.removed.map((r) => r.id));
+    let n = 0;
+    for (const f of currentModel().folders) if (gone.has(f.id)) for (const id of f.data) if (!into.has(id)) n++;
+    return n;
+  };
+
+  const summary = () => {
+    const use = cur.groups.filter(isOn);
+    const fresh = use.filter((g) => g.mode === 'new').length;
+    const moved = use.reduce((n, g) => n + g.ids.length - (g.stay || 0), 0);
+    if (!use.length && !cur.removed.length) return '바꿀 것이 없습니다';
+    return [fresh && `새 폴더 ${fresh}개`, moved && `봇 ${moved}개 옮김`, cur.removed.length && `폴더 ${cur.removed.length}개 지움`].filter(Boolean).join(' · ') || '바꿀 것이 없습니다';
+  };
+
+  const scopes = [['root', '폴더 밖 봇만'], ['all', '모든 폴더 다시 만들기']];
+  if (srcFolder()) scopes.push(['folder', `「${srcFolder().name || '폴더'}」 나누기`]);
+
+  const act = await openModal(
+    `<h3 id="fm-dialog-title">${icon('sparkle')} 폴더 재정리</h3>
+     <p class="fm-desc">AI가 봇 소개를 읽고 시리즈·원작·형식·배경 장르를 붙입니다. 그 분류로 폴더를 새로 만들거나 기존 폴더를 바꿉니다. 적용 전 바뀌는 내용을 보여 주고, 적용한 뒤에는 「되돌리기」나 「배치 기록」으로 돌아갈 수 있습니다.</p>
+     <div class="fm-rz-line"><span>범위</span>${seg('rz-scope', scopes, st.scope)}</div>
+     <div class="fm-rz-sec"><h4>1. 봇 분석</h4><div data-rz-an></div><p class="fm-rz-priv">분석하면 봇 이름·제작자·태그와 소개·설명 앞부분이 지금 RisuAI에 설정된 모델 API로 보내집니다. 분류 결과는 이 기기에만 저장합니다.</p></div>
+     <div class="fm-rz-sec"><h4>2. 정리 기준 <small>위에 있는 기준이 먼저입니다</small></h4><div data-rz-rules></div></div>
+     <div class="fm-rz-sec"><h4>3. 미리보기</h4><div class="fm-wzs" data-rz-prev></div></div>
+     <div class="fm-modal-actions"><span class="fm-count-note" data-sum></span><span class="fm-spacer"></span><button class="fm-btn" data-x>닫기</button><button class="fm-btn primary" data-ok>적용</button></div>`,
+    (modal, close) => {
+      modal.classList.add('fm-big', 'fm-rz');
+      const box = (k) => modal.querySelector(`[data-rz-${k}]`);
+      const sync = (full = true) => {
+        cur = plan();
+        // 기준을 바꾸면 묶음이 달라지므로 고른 것을 처음(모두)으로 되돌린다.
+        if (full) st.picked = null;
+        rerender(box('an'), analyzeHtml());
+        if (full) rerender(box('rules'), rulesHtml());
+        rerender(box('prev'), previewHtml());
+        lazyAvatars(box('prev'));
+        modal.querySelector('[data-sum]').textContent = summary();
+        modal.querySelector('[data-ok]').disabled = !!rz.run || (!cur.groups.some(isOn) && !cur.removed.length);
+        modal.querySelectorAll('[data-rz-scope]').forEach((b) => { const on = b.dataset.rzScope === st.scope; b.disabled = !!rz.run; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      };
+      const runAnalysis = (which) => {
+        const ids = which === 'all' ? cur.targets.filter((id) => !roster.missing.has(id)) : reorgNeeds(cur.targets, roster.chars, rz.profiles);
+        reorgStartRun(ids);
+        sync(false);
+      };
+      // 분석 진행을 창에 이어 붙인다. 글자만 바뀌면 그 칸만, 끝나면 전체를 다시 그린다.
+      let wasRunning = reorgRunning();
+      let shownErr = rz.run?.err || '';
+      const onRun = () => {
+        if (!modal.isConnected) return;
+        const el = modal.querySelector('[data-tick]');
+        if (rz.run && wasRunning && el && (rz.run.err || '') === shownErr) { el.textContent = rz.run.stop ? '멈추는 중… (지금 묶음이 끝나면 멈춥니다)' : rz.run.text; return; }
+        wasRunning = reorgRunning();
+        shownErr = rz.run?.err || '';
+        sync(!rz.run);
+      };
+      (rz.listeners ||= new Set()).add(onRun);
+      modal.addEventListener('fm-close', () => rz.listeners.delete(onRun));
+      modal.addEventListener('click', async (e) => {
+        const t = e.target.closest('button');
+        if (!t || t.disabled) return;
+        const d = t.dataset;
+        if (d.rzScope) { if (rz.run) return; st.scope = d.rzScope; st.picked = null; sync(); }
+        else if (d.rzRun) runAnalysis(d.rzRun);
+        else if ('rzStop' in d) { if (rz.run) { rz.run.stop = true; onRun(); } }
+        else if (d.rzModel) { o.model = d.rzModel; reorgSaveOpts(); sync(false); }
+        else if (d.rzAxis) { o.off = o.off.includes(d.rzAxis) ? o.off.filter((a) => a !== d.rzAxis) : [...o.off, d.rzAxis]; reorgSaveOpts(); sync(); }
+        else if (d.rzUp) { const i = o.axes.indexOf(d.rzUp); if (i > 0) { [o.axes[i - 1], o.axes[i]] = [o.axes[i], o.axes[i - 1]]; reorgSaveOpts(); sync(); } }
+        else if (d.rzMin) { o.min = Number(d.rzMin); reorgSaveOpts(); sync(); }
+        else if (d.rzGenre) { o.genreSet = d.rzGenre; reorgSaveOpts(); sync(); }
+        else if ('rzFan' in d) { o.fanAll = !o.fanAll; reorgSaveOpts(); sync(); }
+        else if (d.rzLock) { o.locked = o.locked.includes(d.rzLock) ? o.locked.filter((x) => x !== d.rzLock) : [...o.locked, d.rzLock]; reorgSaveOpts(); sync(); }
+        else if (d.rzPick) {
+          if (!st.picked) st.picked = new Set(cur.groups.map((g) => g.key));
+          st.picked.has(d.rzPick) ? st.picked.delete(d.rzPick) : st.picked.add(d.rzPick);
+          sync(false);
+        } else if (d.rzName) {
+          const g = cur.groups.find((x) => x.key === d.rzName);
+          const name = g && await askText('새 폴더 이름', { value: st.names.get(g.key) || g.title, confirm: '바꾸기' });
+          if (name) st.names.set(g.key, name);
+          sync(false);
+        }
+      });
+      modal.querySelector('[data-x]').onclick = () => close(null);
+      modal.querySelector('[data-ok]').onclick = () => close({ apply: true });
+      sync();
+    },
+  );
+  if (!act?.apply) return;
+  const picked = st.picked ? new Set(st.picked) : null;
+  const names = new Map(st.names);
+  const optsNow = { scope: st.scope, folderId: st.folderId, axes: o.axes.filter((a) => !o.off.includes(a)), min: o.min, fanAll: o.fanAll, genreSet: o.genreSet, locked: o.locked, missing: roster.missing };
+  try { snapPush('manual', '폴더 재정리 전', ui.order); } catch {}
+  let skipped = 0;
+  await save(`폴더 재정리: ${summary()}`, (order) => {
+    // 저장 직전 최신 배치로 계획을 다시 세운다(그 사이 다른 곳에서 바뀌었어도 지금 배치 기준으로 적용).
+    const p = planReorg({ order, profiles: rz.profiles, chars: roster.chars, opts: optsNow });
+    const res = applyReorg(order, p, { picked, names });
+    skipped = res.skipped;
+    return res.order;
+  });
+  if (skipped) toast(`그 사이 지워진 폴더 ${skipped}개에 넣을 묶음은 건너뛰었습니다`, { error: true, ms: 5000 });
+}
+
+const REORG_CSS = `
+/* 폴더 재정리 */
+.fm-rz .fm-desc{margin-bottom:12px}
+.fm-rz-sec{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.fm-rz-sec h4{font-size:13px;font-weight:750;margin:0 0 9px}.fm-rz-sec h4 small{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:6px}
+.fm-rz-line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 9px;font-size:12.5px;color:var(--text-2)}
+.fm-rz-line.top{align-items:flex-start}
+.fm-rz-line>span small{display:block;color:var(--muted);font-size:11px}
+.fm-rz-an{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line-2);margin-bottom:9px}
+.fm-rz-an-t{flex:1;min-width:180px}.fm-rz-an-t b{display:block;font-size:13px}.fm-rz-an-t small{color:var(--muted);font-size:11.5px}
+.fm-rz-run{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--accent-bg);border:1px solid var(--accent-line);margin-bottom:9px;font-size:12.5px}
+.fm-spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent-line);border-top-color:var(--accent);animation:fm-spin .8s linear infinite;flex:none}
+@keyframes fm-spin{to{transform:rotate(360deg)}}
+.fm-rz-priv{font-size:11px;color:var(--muted);margin:2px 0 0;line-height:1.5}
+.fm-rz-axes{display:grid;gap:6px;margin-bottom:10px}
+.fm-rz-axis{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:11px;background:var(--surface);border:1px solid var(--line);font-size:12.5px}
+.fm-rz-axis.off{opacity:.5}
+.fm-rz-axis .fm-lrow{padding:3px}
+.fm-rz-axis i{font-style:normal;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;background:var(--surface-3);color:var(--text-2);flex:none}
+.fm-rz-axis b{flex:none}
+.fm-rz-axis small{flex:1;min-width:0;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-rz-locks{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:70%}
+.fm-chip{padding:3px 10px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);font-size:11.5px;color:var(--text-2)}
+.fm-chip small{color:var(--muted)}
+.fm-chip.on{background:var(--accent-bg);border-color:var(--accent-line);color:var(--text);font-weight:650}
+.fm-rz-left{padding:9px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:12px}
+.fm-rz-left summary{cursor:pointer;margin-bottom:6px}.fm-rz-left summary small{color:var(--muted)}
+@media (max-width:640px){.fm-rz-axis small{display:none}.fm-rz-locks{max-width:100%;justify-content:flex-start}}
+`;
 
 // ── src/ui/manage.js ──
 // 검색은 현재 불러온 메타데이터만 사용한다. 저장 조건에는 봇 목록을 복제하지 않는다.
@@ -5805,9 +6741,49 @@ async function moveSelectedToRoot() {
 async function renameFolder(fid = ui.view) {
   const f = folderById(fid);
   if (!f) return;
-  const name = await askText('폴더 이름 바꾸기', { value: f.name || '', confirm: '바꾸기' });
-  if (!name || name === f.name) return;
-  await save(`이름 바꿈: ${name}`, (o) => updateFolder(o, f.id, { name }));
+  const tpl = signTplFor(f.imgFile);
+  if (!tpl) {
+    const name = await askText('폴더 이름 바꾸기', { value: f.name || '', confirm: '바꾸기' });
+    if (!name || name === f.name) return;
+    await save(`이름 바꿈: ${name}`, (o) => updateFolder(o, f.id, { name }));
+    return;
+  }
+  // 글씨 아이콘이면 종이판 글씨도 같이 바꾼다. 글씨 칸을 직접 고치기 전까지는 이름을 따라간다.
+  const got = await askRenameWithSign(f.name || '', tpl.text || '');
+  if (!got) return;
+  const { name, sign } = got;
+  let imgFile = null;
+  if (sign && sign !== tpl.text) {
+    try { imgFile = await signRewrite(tpl, sign); } catch (err) { toastError(err); return; }
+  }
+  if (name === f.name && !imgFile) return;
+  await save(imgFile ? `이름·아이콘 글씨 바꿈: ${name}` : `이름 바꿈: ${name}`, (o) => updateFolder(o, f.id, imgFile ? { name, imgFile } : { name }));
+}
+
+function askRenameWithSign(name, sign) {
+  return openModal(
+    `<h3 id="fm-dialog-title">폴더 이름 바꾸기</h3><div style="height:10px"></div>
+     <input class="fm-field" data-name maxlength="80" value="${esc(name)}" aria-label="폴더 이름">
+     <label class="fm-sign-row"><span>아이콘 글씨</span><input class="fm-field" data-sign maxlength="${SIGN_MAX}" value="${esc(sign)}" aria-label="아이콘 글씨"></label>
+     <p class="fm-desc">폴더 그림의 종이판 글씨도 바꿉니다(최대 ${SIGN_MAX}자). 그대로 두면 그림은 바뀌지 않아요.</p>
+     <div class="fm-modal-actions"><button class="fm-btn" data-x>취소</button><button class="fm-btn primary" data-ok>바꾸기</button></div>`,
+    (modal, close) => {
+      const nameEl = modal.querySelector('[data-name]');
+      const signEl = modal.querySelector('[data-sign]');
+      let follow = true;
+      nameEl.oninput = () => { if (follow) signEl.value = signTextFrom(nameEl.value); };
+      signEl.oninput = () => { follow = false; };
+      const ok = () => {
+        const n = nameEl.value.trim();
+        if (!n) { nameEl.focus(); return; }
+        close({ name: n, sign: signEl.value.trim() });
+      };
+      modal.querySelector('[data-x]').onclick = () => close(null);
+      modal.querySelector('[data-ok]').onclick = ok;
+      [nameEl, signEl].forEach((el) => { el.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok(); } }; });
+      setTimeout(() => { nameEl.focus(); nameEl.select(); }, 0);
+    },
+  );
 }
 
 async function recolorFolder(fid = ui.view) {
@@ -6110,7 +7086,7 @@ async function loadPrefs() {
     if (saved && ['recent', 'order'].includes(saved.labelSort)) labelUi.sort = saved.labelSort;
     labelUi.fold = true; // 「내 라벨」 칸은 창을 열 때마다 접힌 상태로 시작한다(펼친 상태를 기억하지 않음)
   } catch {}
-  await favLoad();
+  await Promise.all([favLoad(), signStore.load()]);
 }
 
 function savePrefs() {
@@ -6141,6 +7117,7 @@ function shellHtml() {
           <button data-display="tiles" class="fm-only-mobile">${icon('tiles')}작은 타일</button>
           <button data-display="list" class="fm-only-mobile">${icon('list')}목록</button>
           <h6>정리</h6>
+          <button data-act="reorg">${icon('sparkle')}폴더 재정리 (AI)</button>
           <button data-act="wizard">${icon('wand')}정리 마법사<small data-n="wizard"></small></button>
           <button data-act="dups">${icon('copy')}중복 봇 찾기<small data-n="dups"></small></button>
           <button data-act="archive">${icon('box')}보관함으로 옮기기<small data-n="archive"></small></button>
@@ -6322,7 +7299,7 @@ function locateBot(id) {
 }
 
 // 휴대폰용: 폴더 꾸미기 도구를 글자 버튼으로 모은 창.
-const FOLDER_ITEMS = [['fav-pin', 'star', '즐겨찾기에 고정'], ['image', 'image', '그림 바꾸기'], ['rename', 'edit', '이름 바꾸기'], ['color', 'palette', '색 바꾸기'], ['locate', 'locate', '사이드바에서 찾기'], ['folder-up', 'up', '위로 옮기기'], ['folder-down', 'down', '아래로 옮기기'], ['unfold', 'unfold', '폴더 삭제']];
+const FOLDER_ITEMS = [['fav-pin', 'star', '즐겨찾기에 고정'], ['image', 'image', '그림 바꾸기'], ['rename', 'edit', '이름 바꾸기'], ['color', 'palette', '색 바꾸기'], ['locate', 'locate', '사이드바에서 찾기'], ['folder-up', 'up', '위로 옮기기'], ['folder-down', 'down', '아래로 옮기기'], ['reorg-split', 'sparkle', '이 폴더 나누기 (AI)'], ['unfold', 'unfold', '폴더 삭제']];
 
 function folderItemLabel(act, text, fid) {
   return act === 'fav-pin' && favIsPin(fid) ? '즐겨찾기 고정 해제' : text;
@@ -6338,6 +7315,7 @@ function runFolderAction(act, fid) {
     'folder-down': () => shiftFolder(1, fid),
     unfold: () => unfoldFolder(fid),
     'fav-pin': () => favTogglePin(fid),
+    'reorg-split': () => openReorg({ folderId: fid }),
   }[act];
   run?.();
 }
@@ -6614,6 +7592,7 @@ const ACTIONS = {
   'fav-folder-image': () => shortcutImage(),
   palette: () => openPalette(),
   wizard: () => openWizard(),
+  reorg: () => openReorg(),
   dups: () => openDuplicates(),
   archive: () => openArchive(),
   'archive-snooze': () => archiveSnooze(),
@@ -6806,12 +7785,16 @@ async function openManager() {
     manage.target=''; manage.filter=''; manage.folded=false;
     ui.folderLabel=''; ui.folderSort='default';
     await matchHostColorScheme();
-    document.body.innerHTML = `<style>${APP_CSS}${FEATURE_CSS}${FAV_CSS}${PLUS_CSS}${MANAGE_CSS}</style>${shellHtml()}`;
+    document.body.innerHTML = `<style>${APP_CSS}${FEATURE_CSS}${FAV_CSS}${PLUS_CSS}${REORG_CSS}${MANAGE_CSS}</style>${shellHtml()}`;
     ui.app = document.querySelector('.fm-app');
     saver.onBusy = (busy) => ui.app?.classList.toggle('is-busy', busy);
     bindEvents(document.querySelector('.fm-root'));
     render();
     await Risuai.showContainer('fullscreen');
+    // 폴더 재정리 분석이 도는 중이거나 끝났으면 위쪽 표시를 내리고 창 안에서 알린다.
+    rzPillUpdate();
+    if (rz.last?.unseen && !rz.run) { rz.last.unseen = false; toast(rzLastText(), { error: !!rz.last.failed, ms: 8000, action: { label: '열기', run: () => openReorg() } }); }
+    else if (rz.run) toast(`폴더 재정리 AI 분석 중 · ${rz.run.text}`, { ms: 5000, action: { label: '보기', run: () => openReorg() } });
     clearSidebarMark(rootDoc); // 지난 '찾기' 강조는 새로 열면 지운다(그 사이 순서가 바뀌었을 수 있다)
     rosterStart(orderBotIds(ui.order)).then(() => { render(true); startLoadAllIfWanted(); }).catch((err) => toastError(err));
     // 예전 판이 customCSS에 남긴 그리드 블록은 여기서 옮긴다(db 권한을 이미 받은 시점).
@@ -6849,6 +7832,7 @@ function closeManager() {
   avatars.clear();
   document.body.innerHTML = '';
   Risuai.hideContainer();
+  rzPillUpdate();
 }
 
 // ── src/ui/drag.js ──
@@ -7202,6 +8186,7 @@ async function main() {
       rosterStop();
       avatars.clear();
       ui.cancelSearch?.();
+      try { await rzPillRemove(); } catch {}
       await removeGridStyle();
       await clearSidebarMark(rootDoc);
       if (rootDoc) { try { await setRootStyle(rootDoc, SHORTCUT_GUARD_XID, ''); } catch {} }

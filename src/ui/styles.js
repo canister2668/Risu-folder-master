@@ -351,6 +351,7 @@ body:has(.fm-modal-back) .fm-toast{bottom:auto;top:14px}
 .fm-modal-hd h3{margin:0}
 .fm-modal-hd .fm-x{margin-left:auto}
 .fm-modal .fm-desc{color:var(--muted);font-size:12.5px;margin-bottom:14px;white-space:pre-line;line-height:1.5}
+.fm-modal .fm-sign-row{display:flex;align-items:center;gap:10px;margin:10px 0 6px}.fm-modal .fm-sign-row>span{flex:none;font-size:12.5px;color:var(--muted)}.fm-modal .fm-sign-row>.fm-field{flex:1;min-width:0}
 .fm-modal .fm-field{width:100%;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--bg);outline:none;transition:border-color .14s,box-shadow .14s}
 .fm-modal .fm-field:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
 .fm-modal-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:16px}

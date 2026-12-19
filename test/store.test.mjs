@@ -10,7 +10,7 @@ function host(order) {
   };
   return { state, Risuai };
 }
-const files = ['src/core/util.js', 'src/core/order.js', 'src/core/shortcut.js', 'src/core/store.js'];
+const files = ['src/core/util.js', 'src/core/order.js', 'src/core/shortcut.js', 'src/core/reorg.js', 'src/core/store.js'];
 const start = () => [{ id: 'f', name: 'F', data: ['a'] }, 'b', 'c'];
 
 test('commits run one after another on the latest data', async () => {

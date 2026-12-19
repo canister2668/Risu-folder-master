@@ -16,6 +16,7 @@ async function main() {
       rosterStop();
       avatars.clear();
       ui.cancelSearch?.();
+      try { await rzPillRemove(); } catch {}
       await removeGridStyle();
       await clearSidebarMark(rootDoc);
       if (rootDoc) { try { await setRootStyle(rootDoc, SHORTCUT_GUARD_XID, ''); } catch {} }
