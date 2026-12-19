@@ -5,7 +5,7 @@
 // 저장된 그림은 RisuAI 에셋이라 플러그인을 지우거나 GitHub에 닿지 않아도 그대로 남는다.
 
 const TEMPLATE_BASE = 'https://raw.githubusercontent.com/canister2668/Risu-folder-master/main/templates/';
-const TEMPLATE_CATS = ['전체', '장르', '형식', '관리', '아르곤'];
+const TEMPLATE_CATS = ['전체', '장르', '형식', '관리', '작품', '아르곤'];
 const SIGN_FONT = 'FMSign';
 const SIGN_INK = '#282030';
 const SIGN_MAX = 8;

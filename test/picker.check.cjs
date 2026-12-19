@@ -6,6 +6,7 @@ const mock = fs.readFileSync(path.join(__dirname, 'mock-risuai.js'), 'utf8');
 const tdir = path.join(__dirname, '../templates');
 const tpl = {};
 for (const f of ['fantasy.webp', 'blank/fantasy.webp', 'multi.webp', 'blank/multi.webp', 'blank/modern.webp', 'font.ttf', 'argon.webp', 'argon-done.webp', 'argon-rest.webp', 'argon-shy.webp', 'argon-once.webp', 'argon-room.webp', 'blank/argon.webp', 'blank/argon-done.webp', 'blank/argon-rest.webp', 'blank/argon-shy.webp', 'blank/argon-once.webp', 'blank/argon-room.webp']) tpl[f] = fs.readFileSync(path.join(tdir, f)).toString('base64');
+const TOTAL_TPL = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets-src/templates.json'), 'utf8')).length;
 const results = []; const ok = (c, m, x) => { results.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m + (x !== undefined ? ' :: ' + JSON.stringify(x).slice(0, 300) : '')); };
 const shot = (p, n) => p.screenshot({ path: path.join(__dirname, 'shots', n + '.png') });
 const folderImg = (p, id) => p.evaluate((id) => window.__db.characterOrder.find((x) => x.id === id).imgFile, id);
@@ -34,8 +35,9 @@ async function boot(b, viewport) {
   ok(!(await p.$('.fm-ctx')), 'clicking outside closes the menu');
   await p.click('.fm-ftile[data-folder="f-th"]', { button: 'right' }); await p.waitForTimeout(150);
   await p.click('.fm-ctx [data-a="image"]'); await p.waitForSelector('.fm-ip');
-  ok(await p.evaluate(() => document.querySelectorAll('.fm-ip-tile').length) === 32, 'picker lists 32 templates', await p.evaluate(() => document.querySelectorAll('.fm-ip-tile').length));
-  ok(!(await p.$('.fm-ip-sec')), 'no recommendation for an unrelated folder name');
+  // 「동방환유기」 폴더는 작품 템플릿 「동방」을 추천받는다(추천 칸 1개 + 전체 목록).
+  ok(await p.evaluate(() => document.querySelectorAll('.fm-ip-tile').length) === TOTAL_TPL + 1, 'picker lists every template plus the recommendation', await p.evaluate(() => document.querySelectorAll('.fm-ip-tile').length));
+  ok(await p.evaluate(() => [...document.querySelectorAll('.fm-ip-grid')][0].querySelectorAll('.fm-ip-tile').length === 1 && !!document.querySelector('.fm-ip-grid .fm-ip-tile[data-tpl="work-touhou"]')), 'work template recommended by folder name');
   await p.click('.fm-ip-tile[data-tpl="fantasy"]'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => !!document.querySelector('[data-new] img') && !document.querySelector('[data-apply]').disabled), 'choosing a template previews it and enables apply');
   await shot(p, 'picker-template');
