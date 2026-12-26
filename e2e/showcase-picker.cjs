@@ -2,7 +2,7 @@
 const L = require('./lib.cjs'); const path = require('path');
 const OUT = path.join(__dirname, '..', 'docs', 'arca', 'shots');
 const fm = async (p) => { for (let i = 0; i < 80; i++) { for (const f of p.frames()) { if (f === p.mainFrame()) continue; try { if (await f.evaluate(() => !!document.querySelector('.fm-app'))) return f; } catch {} } await p.waitForTimeout(200); } throw new Error('fm frame'); };
-const openFM = async (p) => { await p.click('.rs-sidebar-toggle-button'); await p.waitForTimeout(600); await p.locator('.rs-sidebar-menu-popover button:has(svg[fill="#8ea2ff"])').first().click(); const F = await fm(p); await F.click('.fm-nav[data-view="__all__"]').catch(() => {}); await p.waitForTimeout(1200); return F; };
+const openFM = async (p) => { await p.click('.rs-sidebar-toggle-button'); await p.waitForTimeout(600); await p.locator('.rs-sidebar-menu-popover button:has(svg[fill="#8ea2ff"])').first().click(); const F = await fm(p); await F.evaluate(() => document.querySelector('.fm-app:not(.is-home) .fm-back')?.click()).catch(() => {}); await p.waitForTimeout(1200); return F; };
 const PLAN = [['show-0', 'fantasy', null], ['show-1', 'daily', null], ['show-2', 'sim', '시뮬'], ['show-3', 'mystery', '추리호러'], ['show-4', 'archive', null]];
 (async () => {
   try {

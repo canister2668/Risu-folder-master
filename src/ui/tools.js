@@ -18,10 +18,10 @@ function unreadNote(ids, what) {
   return n ? `<p class="fm-note warn">아직 정보를 읽지 않은 봇 ${n}개는 ${esc(what)}에서 빠져 있습니다. <button class="fm-link" data-read-all>모두 읽기</button></p>` : '';
 }
 
-// 「모두 읽기」를 누르면 창을 닫고 모두 읽은 뒤 같은 도구를 다시 연다.
-function bindReadAll(modal, close, reopen) {
+// 「모두 읽기」를 누르면 모두 읽은 뒤 같은 도구를 다시 그린다.
+function bindReadAll(modal, reopen) {
   const b = modal.querySelector('[data-read-all]');
-  if (b) b.onclick = async () => { close(null); if (await readAllWithProgress()) reopen(); };
+  if (b) b.onclick = async () => { if (await readAllWithProgress() && modal.isConnected) reopen(); };
 }
 
 function miniBot(id) {
@@ -88,7 +88,7 @@ function snapSummary(order) {
   return `폴더 ${folders.length}개 · 봇 ${new Set(orderBotIds(order)).size}개`;
 }
 
-async function openSnapshots() {
+const openSnapshots = tidyTool('snapshots', async () => {
   try { ui.order = await readOrder(); } catch (err) { toastError(err); return; }
   const kindName = { auto: '', external: '⚠️ ', manual: '📌 ' };
   const rows = () => snaps.list.map((e, i) => {
@@ -120,19 +120,19 @@ async function openSnapshots() {
         if (e.target.closest('[data-snap-pin]')) close({ pin: true });
       });
     },
+    { tool: true },
   );
   if (!act) return;
   if (act.pin) {
     const name = await askText('지금 배치 저장', { placeholder: '예: 정리 끝난 판', confirm: '저장', desc: `손으로 저장한 기록은 자동 기록이 밀려나도 지워지지 않습니다(최대 ${SNAP_PIN_MAX}개).` });
     if (name) { snapPush('manual', name, ui.order); toast('지금 배치를 저장했습니다'); }
-    openSnapshots();
-    return;
+    return openSnapshots();
   }
   const entry = snaps.list.find((x) => x.id === (act.go || act.view));
   if (!entry) return;
-  if (act.view) { await previewSnapshot(entry); return; }
+  if (act.view) return previewSnapshot(entry);
   await restoreSnapshot(entry);
-}
+});
 
 async function previewSnapshot(entry) {
   const folders = entry.order.filter(isFolder);
@@ -150,7 +150,7 @@ async function previewSnapshot(entry) {
     },
   );
   if (go) await restoreSnapshot(entry);
-  else openSnapshots();
+  else return openSnapshots();
 }
 
 async function restoreSnapshot(entry) {
@@ -195,7 +195,7 @@ async function archiveMove(ids, label) {
 
 // ── ② 중복 봇 ──
 
-async function openDuplicates() {
+const openDuplicates = tidyTool('dups', async () => {
   const ids = orderBotIds(ui.order);
   const groups = findDuplicates(ids, roster.chars, plusStore.state.dupIgnore);
   // 정리할 봇(토글 켬). 처음엔 묶음마다 가장 최근에 대화한 봇 하나만 빼고 모두 켠다.
@@ -260,9 +260,10 @@ async function openDuplicates() {
       modal.querySelector('[data-x]').onclick = () => close({ done: true });
       modal.querySelector('[data-dup-archive]').onclick = () => close({ archive: picked() });
       modal.querySelector('[data-dup-clean]').onclick = () => close({ clean: picked() });
-      bindReadAll(modal, close, openDuplicates);
+      bindReadAll(modal, openDuplicates);
       sync();
     },
+    { tool: true },
   );
   if (ignored.size) await plusStore.change({ k: 'dupIgnore', add: [...ignored] }).catch(() => {});
   if (!act) return;
@@ -276,11 +277,11 @@ async function openDuplicates() {
       closeManager();
     } catch (err) { toastError(err); }
   }
-}
+});
 
 // ── ④ 정리 마법사 ──
 
-async function openWizard(mode = 'name') {
+const openWizard = tidyTool('wizard', async (mode = 'name') => {
   const model = currentModel();
   const groups = suggestGroups(model.root, roster.chars, model.folders, mode);
   const on = new Set(groups.filter((g) => g.ids.length >= 2 || g.folderId).map((g) => g.key));
@@ -302,7 +303,7 @@ async function openWizard(mode = 'name') {
   };
   const modes = [['name', '이름'], ['creator', '제작자'], ['tag', '태그']];
   const act = await openModal(
-    `<h3 id="fm-dialog-title">${icon('wand')} 정리 마법사</h3>
+    `<h3 id="fm-dialog-title">${icon('wand')} 폴더 밖 봇 넣기</h3>
      <p class="fm-desc">폴더 밖 봇 ${model.root.length}개를 묶어 폴더를 제안합니다. 체크한 제안만 적용하고, 적용한 뒤에도 「되돌리기」로 한 번에 돌아올 수 있습니다.</p>
      <div class="fm-wz-modes"><span>묶는 기준</span><div class="fm-fav-sort" role="group">${modes.map(([k, t]) => `<button data-wz-mode="${k}" class="${mode === k ? 'on' : ''}" aria-pressed="${mode === k}">${t}</button>`).join('')}</div></div>
      ${unreadNote(model.root, '제안')}
@@ -326,16 +327,17 @@ async function openWizard(mode = 'name') {
       modal.querySelectorAll('[data-wz-mode]').forEach((b) => { b.onclick = () => close({ mode: b.dataset.wzMode }); });
       modal.querySelector('[data-x]').onclick = () => close(null);
       modal.querySelector('[data-ok]').onclick = () => close({ apply: true });
-      bindReadAll(modal, close, () => openWizard(mode));
+      bindReadAll(modal, () => openWizard(mode));
       sync();
     },
+    { tool: true },
   );
   if (!act) return;
-  if (act.mode) { if (act.mode !== mode) openWizard(act.mode); else openWizard(mode); return; }
+  if (act.mode) return openWizard(act.mode);
   const picked = groups.filter((g) => on.has(g.key));
   const fresh = picked.filter((g) => !g.folderId).length;
   let skipped = 0;
-  await save(`정리 마법사: ${fresh ? `새 폴더 ${fresh}개 · ` : ''}봇 ${picked.reduce((n, g) => n + g.ids.length, 0)}개`, (o) => {
+  await save(`폴더 밖 봇 넣기: ${fresh ? `새 폴더 ${fresh}개 · ` : ''}봇 ${picked.reduce((n, g) => n + g.ids.length, 0)}개`, (o) => {
     let out = o;
     skipped = 0;
     const loose = new Set(out.filter((x) => typeof x === 'string'));
@@ -352,7 +354,7 @@ async function openWizard(mode = 'name') {
     return out;
   });
   if (skipped) toast(`그 사이 지워진 폴더 ${skipped}개에 넣을 제안은 건너뛰었습니다`, { error: true, ms: 5000 });
-}
+});
 
 // ── ⑤ 보관함 제안 ──
 
@@ -370,17 +372,7 @@ function archiveList(days, folderId) {
   return list;
 }
 
-// 첫 화면 띠. 즐겨찾기 봇은 세지 않는다.
-function archiveBannerHtml() {
-  const a = plusStore.state.archive;
-  if (!a.on || ui.reorder || Date.now() < a.snooze) return '';
-  const n = archiveList(a.days).filter((x) => !favIsStar(x.id)).length;
-  if (n < ARCHIVE_MIN) return '';
-  return `<div class="fm-arch-banner"><span class="fm-arch-ic">${icon('box')}</span><div><b>${a.days}일 넘게 쉬었거나 다 본 봇 ${n}개</b><small>보관함 폴더로 옮기면 사이드바가 짧아집니다. 채팅은 그대로 남습니다.</small></div>
-    <button class="fm-link" data-act="archive">골라서 옮기기</button><button class="fm-arch-later" data-act="archive-snooze">나중에</button></div>`;
-}
-
-async function openArchive(opts = {}) {
+const openArchive = tidyTool('archive', async (opts = {}) => {
   let days = plusStore.state.archive.days;
   const folderId = opts.folder || '';
   let picked = null;
@@ -422,20 +414,15 @@ async function openArchive(opts = {}) {
       modal.querySelectorAll('[data-days]').forEach((b) => { b.onclick = () => { days = +b.dataset.days; picked = null; draw(); }; });
       modal.querySelector('[data-x]').onclick = () => close(null);
       modal.querySelector('[data-ok]').onclick = () => close([...picked]);
-      bindReadAll(modal, close, () => openArchive(opts));
+      bindReadAll(modal, () => openArchive(opts));
       draw();
     },
+    { tool: true },
   );
   // 기준 일수는 실제로 옮겼을 때만 기억한다(둘러보다 취소하면 그대로).
   if (act && act.length && days !== plusStore.state.archive.days) plusStore.change({ k: 'archive', set: { days } }).catch(() => {});
   if (act && act.length) await archiveMove(act, `보관함으로 ${act.length}개`);
-}
-
-async function archiveSnooze() {
-  await plusStore.change({ k: 'archive', set: { snooze: Date.now() + 7 * DAY_MS } }).catch(() => {});
-  renderMain(true);
-  toast('7일 동안 보관함 제안을 띄우지 않습니다. 설정에서 끌 수도 있습니다');
-}
+});
 
 // ── ⑥ 폴더 그림 한 번에 ──
 
@@ -443,9 +430,9 @@ function templateRank(name) {
   return TEMPLATES.map((t, i) => [t, templateScore(t, name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
 }
 
-async function openBatchIcons() {
+const openBatchIcons = tidyTool('icons', async () => {
   const folders = currentModel().folders.filter((f) => !f.imgFile);
-  if (!folders.length) { toast('모든 폴더에 그림이 있습니다'); return; }
+  if (!folders.length) return;
   const pick = new Map();
   const on = new Set();
   const alts = new Map();
@@ -496,6 +483,7 @@ async function openBatchIcons() {
       modal.querySelector('[data-ok]').onclick = async () => {
         if (busy) return;
         busy = true;
+        tidyLock(true);
         sync();
         const prog = modal.querySelector('[data-progress]');
         prog.hidden = false;
@@ -517,10 +505,11 @@ async function openBatchIcons() {
           toastError(err);
           if (done.size) close(done);
           else { busy = false; prog.hidden = true; sync(); }
-        }
+        } finally { tidyLock(false); }
       };
       sync();
     },
+    { tool: true },
   );
   if (!act || !act.size) return;
   let kept = 0;
@@ -537,11 +526,11 @@ async function openBatchIcons() {
     return out;
   });
   if (kept) toast(`그 사이 그림이 생긴 폴더 ${kept}개는 그대로 두었습니다`, { ms: 5000 });
-}
+});
 
 // ── ⑨ 통계 ──
 
-async function openStats() {
+const openStats = tidyTool('stats', async () => {
   const s = folderStats(ui.order, roster.chars);
   const max = Math.max(1, ...s.rows.map((r) => r.total), s.root.total);
   const bar = (key, name, color, r) => `<button class="fm-stat-row" data-stat="${esc(key)}" title="안 쓴 봇 보기"><span class="fm-stat-n"><i class="fm-dot" style="--c:${color}"></i>${esc(name)}</span>
@@ -559,18 +548,20 @@ async function openStats() {
       modal.classList.add('fm-big');
       modal.querySelector('[data-x]').onclick = () => close(null);
       modal.querySelectorAll('[data-stat]').forEach((b) => { b.onclick = () => close(b.dataset.stat); });
-      bindReadAll(modal, close, openStats);
+      bindReadAll(modal, openStats);
     },
+    { tool: true },
   );
-  if (act) openArchive({ folder: act });
-}
+  if (act) return openArchive({ folder: act });
+});
 
 // ── ⑦ 명령 창 ──
 
 const PALETTE_CMDS = [
   ['create-folder', 'plus', '새 폴더'],
-  ['reorg', 'sparkle', '폴더 재정리 (AI)'],
-  ['wizard', 'wand', '정리 마법사'],
+  ['reorg', 'sparkle', 'AI 재정리'],
+  ['tidy', 'select', '정리 센터'],
+  ['wizard', 'wand', '폴더 밖 봇 넣기 (정리 마법사)'],
   ['dups', 'copy', '중복 봇 찾기'],
   ['archive', 'box', '보관함으로 옮기기'],
   ['snapshots', 'history', '배치 기록'],
@@ -678,9 +669,7 @@ async function openPalette() {
     const id = run.bot;
     if (run.act === 'locate') locateBot(id);
     else if (run.act === 'move') {
-      const target = await pickFolder('봇 옮기기', { mode: 'move', ids: [id] });
-      if (target === '__new__') { ui.selected = new Set([id]); newFolderFromSelection(); }
-      else if (target) save(`${botName(id) || '봇'} → ${folderById(target)?.name || '폴더'}`, (o) => moveBotsToFolder(o, [id], target));
+      await pickAndMove([id]);
     } else if (run.act === 'star') favToggleStar(id);
     else if (run.act === 'label') openLabelPicker([id]);
     else if (run.act === 'open') { const f = currentModel().folders.find((x) => x.data.includes(id)); if (f) openView(f.id); }
@@ -806,8 +795,6 @@ const PLUS_CSS = `
 .fm-arch-banner b{font-size:12.5px;color:var(--text)}
 .fm-arch-banner small{font-size:11.5px;color:var(--muted)}
 .fm-arch-banner .fm-link{text-decoration:none;white-space:nowrap}
-.fm-arch-later{color:var(--muted);font-size:12px;white-space:nowrap;padding:4px 6px;border-radius:7px}
-.fm-arch-later:hover{background:var(--surface);color:var(--text)}
 .fm-arch-ic{color:var(--warn);display:grid}.fm-arch-ic .fm-i{width:17px;height:17px}
 .fm-arch-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;max-height:min(52vh,460px);overflow:auto;padding:2px}
 .fm-arch-row{display:flex;align-items:center;gap:9px;height:48px;padding:0 10px;border-radius:11px;background:var(--surface);border:1px solid var(--line);text-align:left}
@@ -897,7 +884,7 @@ const PLUS_CSS = `
 // 설정 창의 보관함 칸.
 function archiveSettingsHtml(d) {
   return `<span class="fm-label">보관함 제안</span>
-     <div class="fm-set-row"><div><b>오래된 봇 보관함 제안</b><small>첫 화면 위에 한 줄 띠로 알려 주기만 합니다. 자동으로 옮기지 않습니다.</small></div>${favSwitchHtml(d.archOn, 'data-arch-on', '보관함 제안 켜기/끄기')}</div>
+     <div class="fm-set-row"><div><b>오래된 봇 보관함 제안</b><small>정리 센터 숫자로 알려 주기만 합니다. 자동으로 옮기지 않습니다.</small></div>${favSwitchHtml(d.archOn, 'data-arch-on', '보관함 제안 켜기/끄기')}</div>
      <div class="fm-set-row fm-sub-row" data-arch-only><div><b>기준</b><small>이 기간 넘게 대화하지 않은 봇</small></div><div class="fm-fav-sort" role="group">${[30, 60, 90].map((n) => `<button data-arch-days="${n}">${n}일</button>`).join('')}</div></div>`;
 }
 
@@ -916,5 +903,5 @@ function archiveSettingsBind(modal, d) {
 
 async function archiveSettingsSave(d) {
   const a = plusStore.state.archive;
-  if (d.archOn !== a.on || d.archDays !== a.days) await plusStore.change({ k: 'archive', set: { on: d.archOn, days: d.archDays, snooze: d.archOn && !a.on ? 0 : a.snooze } });
+  if (d.archOn !== a.on || d.archDays !== a.days) await plusStore.change({ k: 'archive', set: { on: d.archOn, days: d.archDays } });
 }

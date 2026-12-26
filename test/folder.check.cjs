@@ -1,6 +1,7 @@
 // 새 폴더 만들기·폴더 삭제. 가짜 Risuai.
 const { chromium } = require('/volume2/risu/build/nai-studio/work/update-v5.3.1/browser/node_modules/playwright');
 const fs = require('fs'); const path = require('path');
+const nav = require('./nav.cjs');
 const dist = fs.readFileSync(path.join(__dirname, '../dist/risu-folder-master.plugin.js'), 'utf8');
 const mock = fs.readFileSync(path.join(__dirname, 'mock-risuai.js'), 'utf8');
 const results = []; const ok = (c, m, x) => { results.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m + (x !== undefined ? ' :: ' + JSON.stringify(x).slice(0, 300) : '')); };
@@ -18,7 +19,7 @@ async function boot(b, viewport) {
   const b = await chromium.launch({ args: ['--no-sandbox'] });
   let { p, errs } = await boot(b, { width: 1280, height: 860 });
   // 고른 봇 없이: 이름 → 고르기 → 만들기
-  await p.click('.fm-head [data-act="create-folder"]'); await p.fill('.fm-modal .fm-field', '새 분류'); await p.click('.fm-modal [data-ok]'); await p.waitForTimeout(200);
+  await p.click('.fm-ftile[data-act="create-folder"]'); await p.fill('.fm-modal .fm-field', '새 분류'); await p.click('.fm-modal [data-ok]'); await p.waitForTimeout(200);
   ok(await p.isVisible('.fm-selbar [data-act="pending-make"]') && await p.evaluate(() => document.querySelector('[data-act="pending-make"]').disabled), 'pending bar shown, make disabled until a bot is picked');
   ok(!(await p.isVisible('.fm-selbar [data-act="move"]')), 'normal selection buttons hidden while pending');
   await p.click('.fm-card[data-id="c10"]'); await p.click('.fm-card[data-id="c11"]');
@@ -29,12 +30,13 @@ async function boot(b, viewport) {
   ok(!(await p.evaluate(() => document.querySelector('.fm-app').classList.contains('is-pending'))), 'pending mode cleared');
   // 취소
   await p.click('.fm-head [data-act="back"]'); await p.waitForTimeout(200);
-  await p.click('.fm-head [data-act="create-folder"]'); await p.fill('.fm-modal .fm-field', '취소용'); await p.click('.fm-modal [data-ok]'); await p.waitForTimeout(200);
+  await p.click('.fm-ftile[data-act="create-folder"]'); await p.fill('.fm-modal .fm-field', '취소용'); await p.click('.fm-modal [data-ok]'); await p.waitForTimeout(200);
+  ok((await p.textContent('.fm-head h2')) === '폴더 밖 봇', 'naming a folder jumps to the loose bots');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   ok(!(await p.evaluate(() => document.querySelector('.fm-app').classList.contains('is-pending'))) && !(await order(p)).some((x) => x.startsWith('취소용')), 'Esc cancels a pending folder');
   // 고른 봇이 있으면 바로 만든다
-  await p.click('.fm-card[data-id="c12"]');
-  await p.click('.fm-head [data-act="create-folder"]'); await p.fill('.fm-modal .fm-field', '바로'); await p.click('.fm-modal [data-ok]'); await p.waitForTimeout(500);
+  await nav.root(p); await p.click('.fm-card[data-id="c12"]'); await nav.home(p);
+  await p.click('.fm-ftile[data-act="create-folder"]'); await p.fill('.fm-modal .fm-field', '바로'); await p.click('.fm-modal [data-ok]'); await p.waitForTimeout(500);
   ok((await order(p)).includes('바로[c12]'), 'with a selection the folder is made at once', await order(p));
   // 삭제: 봇은 밖으로
   await p.click('.fm-head [data-act="back"]').catch(() => {}); await p.waitForTimeout(200);
@@ -46,7 +48,7 @@ async function boot(b, viewport) {
   ok(!errs.length, 'no page errors', errs);
   await p.close();
   ({ p, errs } = await boot(b, { width: 390, height: 844 }));
-  ok(await p.isVisible('.fm-head [data-act="create-folder"]'), 'new-folder button visible on mobile');
+  ok(await p.isVisible('.fm-ftile[data-act="create-folder"]'), 'new-folder button visible on mobile');
   await p.screenshot({ path: path.join(__dirname, 'shots', 'folder-mobile.png') });
   await b.close();
   const pass = results.filter(Boolean).length; console.log(`${pass}/${results.length} passed`); process.exitCode = pass === results.length ? 0 : 1;

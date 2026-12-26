@@ -2,6 +2,7 @@
 const { chromium } = require('/volume2/risu/itemx-plugin/node_modules/playwright');
 const fs = require('node:fs');
 const path = require('node:path');
+const nav = require('./nav.cjs');
 
 const dist = fs.readFileSync(path.join(__dirname, '../dist/risu-folder-master.plugin.js'), 'utf8');
 const mock = fs.readFileSync(path.join(__dirname, 'mock-risuai.js'), 'utf8');
@@ -27,7 +28,7 @@ async function boot(browser, viewport, opts = {}) {
   await page.addScriptTag({ content: dist });
   await page.waitForFunction(() => window.__open);
   await page.evaluate(() => window.__open());
-  await page.waitForSelector('.fm-card:not(.loading)');
+  await page.waitForSelector('.fm-ftile');
   await page.waitForTimeout(700);
   return { page, errs };
 }
@@ -64,9 +65,11 @@ async function boot(browser, viewport, opts = {}) {
       );
       window.__db.characterOrder = window.__db.characterOrder.filter((x) => !['c10', 'c11', 'c12'].includes(x));
     });
-    await p.click('[data-act="menu"]');
-    await p.click('.fm-menu [data-act="reload"]');
+    await nav.more(p, 'reload');
     await p.waitForTimeout(600);
+    await nav.home(p);
+    const homeMosaics = await p.locator('.fm-folders .fm-thumb.fm-mosaic').count();
+    await nav.root(p); await p.waitForTimeout(300);
 
     // 1. 홈 화면: 스마트 콜라주에 빈 슬롯 없음 + 레일 미니 모자이크 통일 + 접힌 라벨 색 점 프리뷰
     const mosaicCheck = await p.evaluate(() => {
@@ -80,10 +83,10 @@ async function boot(browser, viewport, opts = {}) {
         empty: emptySlots.length,
       };
     });
-    ok(mosaicCheck.total >= 4 && mosaicCheck.rail >= 2 && mosaicCheck.c2 >= 2 && mosaicCheck.c3 >= 2 && mosaicCheck.empty === 0, 'smart collage fills all slots and unifies rail + home', mosaicCheck);
+    ok(homeMosaics >= 2 && mosaicCheck.rail >= 2 && mosaicCheck.c2 >= 1 && mosaicCheck.c3 >= 1 && mosaicCheck.empty === 0, 'smart collage fills all slots and unifies rail + home', mosaicCheck);
     ok(await p.locator('.fm-rail .fm-dot-strip i').count() >= 3, 'folded label section shows color dot preview');
-    ok(await p.isVisible('.fm-rail-foot .fm-sb-chip'), 'sidebar grid status card in left rail');
-    ok(await p.isVisible('[data-act="settings-top"]'), 'direct settings gear button in top bar');
+    await nav.home(p);
+    ok(await p.isVisible('[data-act="settings"]'), 'direct settings gear button in top bar');
     await p.locator('.fm-app').screenshot({ path: path.join(outDir, 'fm-live-v12-home-dark.jpg'), type: 'jpeg', quality: 92 });
 
     // 2. 폴더 내부: 정렬 + 라벨 빠른 필터 + 이 순서로 저장 + 상단 되돌리기 필
@@ -95,7 +98,7 @@ async function boot(browser, viewport, opts = {}) {
     await p.waitForTimeout(200);
     ok(await p.locator('.fm-scroll .fm-card').count() === 2, 'label filter chip filters bots in folder');
     await p.click('.fm-filterbar [data-flab=""]');
-    await p.click('.fm-filterbar [data-fsort="name"]');
+    await p.selectOption('.fm-filterbar [data-fsort]', 'name');
     await p.waitForTimeout(200);
     ok(await p.isVisible('[data-act="save-folder-sort"]'), 'save-order button appears when sorted');
     await p.click('.fm-card[data-id="c0"]');
@@ -103,7 +106,7 @@ async function boot(browser, viewport, opts = {}) {
     await p.click('[data-act="clear"]');
     await p.click('[data-act="save-folder-sort"]');
     await p.waitForTimeout(500);
-    ok(await p.isVisible('[data-act="undo-top"]'), 'top undo pill appears after save');
+    ok(await p.isEnabled('[data-act="undo-top"]'), 'top undo button enabled after save');
     await p.click('[data-act="undo-top"]');
     await p.waitForTimeout(500);
 
@@ -128,8 +131,7 @@ async function boot(browser, viewport, opts = {}) {
     ok(await p.textContent('.fm-head h2') === '모든 폴더', 'clear button resets search');
 
     // 5. 중복 봇 찾기: 유지/정리 대상 필 + 스펙 칩
-    await p.click('[data-act="menu"]');
-    await p.click('.fm-menu [data-act="dups"]');
+    await nav.tool(p, 'dups');
     await p.waitForSelector('.fm-state-pill');
     ok(await p.locator('.fm-state-pill.keep').count() === 1 && await p.locator('.fm-state-pill.del').count() === 1, 'duplicates modal shows keep & clean state pills');
     ok(await p.locator('.fm-spec-chip').count() >= 1, 'duplicates modal shows module/asset spec chips');
@@ -138,10 +140,12 @@ async function boot(browser, viewport, opts = {}) {
     await p.waitForTimeout(200);
 
     // 6. 설정 모달 닫기(×) + Mint Light 테마 캡처
-    await p.click('[data-act="settings-top"]');
+    await p.click('[data-act="settings"]');
     await p.waitForSelector('.fm-set-modal .fm-modal-hd [data-x]');
     await p.click('[data-tab="side"]');
-    ok(await p.isVisible('.fm-set-grid-card [data-open-grid]'), 'settings sidebar tab links directly to sidebar grid config');
+    await p.click('[data-mode="all"]'); await p.click('[data-cols="4"]');
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector('[data-sb-preview]')).gridTemplateColumns.split(' ').length) === 4, 'sidebar tab previews the grid live');
+    await p.click('[data-mode="off"]');
     await p.click('[data-tab="look"]');
     await p.click('[data-theme="mint"]');
     await p.click('.fm-modal [data-ok]');

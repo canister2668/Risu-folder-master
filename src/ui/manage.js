@@ -1,5 +1,5 @@
 // 검색은 현재 불러온 메타데이터만 사용한다. 저장 조건에는 봇 목록을 복제하지 않는다.
-const manage = { smart: [], fields: {}, target: '', folded: false, filter: '' };
+const manage = { smart: [], fields: {}, filter: '' };
 let locations = new Map();
 function indexLocations(model) {
   locations = new Map();
@@ -34,6 +34,7 @@ function matches(id) {
 }
 function setQuery(value) {
   ui.cancelSearch?.();
+  if (ui.view === VIEW_TIDY) ui.view = VIEW_ALL;
   const input = ui.app.querySelector('.fm-top input');
   input.value = value;
   ui.query = value.trim().toLowerCase();
@@ -47,15 +48,6 @@ function smartRail() {
         `<button class="fm-nav" data-smart="${i}" title="${esc(s.query)}">${icon('sparkle')}<span class="fm-nav-name">${esc(s.name)}</span></button>`,
     )
     .join('');
-}
-function manageBar() {
-  if (ui.reorder) return '';
-  const terms = termsOf(ui.query);
-  return `<div class="fm-manage">
-    ${terms.map((t, i) => `<button class="fm-fchip on" data-term="${i}">${esc(t)} ×</button>`).join('')}
-    <button data-act="smart">${icon('sparkle')} 스마트 폴더</button>
-    <button data-act="split">${icon('sidebar')} ${manage.target ? '분할 닫기' : '분할 보기'}</button>
-    <button data-act="invert">선택 반전</button></div>`;
 }
 async function smartDialog() {
   const scope = ui.view;
@@ -120,102 +112,21 @@ function useSmart(i) {
   if (ui.view !== s.scope) return toast('저장한 위치가 사라졌습니다');
   setQuery(s.query);
 }
-function destRow(id) {
-  return `<div class="fm-dest-row" data-id="${esc(id)}">${avatarHtml(roster.chars.get(id), id)}<span>${esc(botName(id) || '불러오는 중…')}</span></div>`;
-}
-function splitPanel() {
-  const f = folderById(manage.target);
-  if (!f || ui.reorder) return '';
-  const existing = new Set(f.data);
-  const incoming = [...ui.selected].filter((id) => !existing.has(id));
-  const list = (ids) => ids.map(destRow).join('');
-  return `<aside class="fm-dest"><button class="fm-btn" data-act="destination">${icon('folder')}${esc(f.name)} ▾</button>
-    <p>현재 ${f.data.length}개 → ${f.data.length + incoming.length}개</p>
-    <button class="fm-btn primary" data-act="send" ${incoming.length ? '' : 'disabled'}>이동 미리보기</button>
-    <h4>이동 예정 · ${incoming.length}</h4>${list(incoming)}<h4>기존 봇</h4>${list(f.data)}</aside>`;
-}
-async function chooseDestination() {
-  const id = await pickFolder('오른쪽에 열 폴더', { mode: 'go' });
-  if (id) {
-    manage.target = id;
-    render(true);
-  }
-}
-function moveState(ids, target) {
-  const model = currentModel();
-  const visible = new Set(ui.visible);
+// 옮기면 봇이 하나도 남지 않는 폴더. RisuAI는 빈 폴더를 지운다.
+function emptiedBy(ids, target) {
   const set = new Set(ids);
-  const empty = model.folders.filter(
-    (f) => f.id !== target && f.data.length && f.data.every((id) => set.has(id)),
-  );
-  return { empty, visible };
+  return currentModel().folders.filter((f) => f.id !== target && f.data.length && f.data.every((id) => set.has(id)));
 }
-function moveDetail(ids, target) {
-  const { empty, visible } = moveState(ids, target);
-  return `<div class="fm-detail">${ids.map((id) => `<div>${esc(botName(id) || id)} · ${esc(locations.get(id) ?? '폴더 밖')} ${visible.has(id) ? '' : '<strong class="fm-warn">숨김</strong>'}</div>`).join('')}</div>
-    ${empty.length ? `<label class="fm-warn"><input type="checkbox" data-empty-ok ${manage.fields.autoEmpty ? 'checked' : ''}> 빈 폴더 자동 정리 허용 · ${empty.map((f) => esc(f.name)).join(', ')}</label>` : ''}`;
-}
-function allowEmpty(modal) {
-  const check = modal.querySelector('[data-empty-ok]');
-  if (!check || check.checked) return true;
-  check.focus();
-  toast('빈 폴더는 유지할 수 없습니다. 정리를 허용하거나 이동을 취소하세요');
-  return false;
-}
-async function reviewedMove(target, ids = [...ui.selected], single = false) {
-  const dest = target === ROOT ? { data: currentModel().root, name: '폴더 밖' } : folderById(target);
-  if (!dest) return;
-  const existing = new Set(dest.data);
-  const moving = ids.filter((id) => !existing.has(id));
-  if (!moving.length) return toast('이미 같은 위치입니다');
-  const expect = JSON.stringify(ui.order);
-  const ok = await openModal(
-    `<h3>이동 미리보기</h3><p>${esc(dest.name)} · ${dest.data.length}개 → ${dest.data.length + moving.length}개</p>${moveDetail(moving, target)}
-    <div class="fm-modal-actions"><button class="fm-btn" data-x>취소</button><button class="fm-btn primary" data-apply>${moving.length}개 이동</button></div>`,
-    (m, close) => {
-      m.querySelector('[data-x]').onclick = () => close(false);
-      m.querySelector('[data-apply]').onclick = () => allowEmpty(m) && close(true);
-    },
-  );
-  if (
-    ok &&
-    (await save(
-      `${moving.length}개 → ${dest.name}`,
-      (o) => (target === ROOT ? moveBotsToRoot(o, moving) : moveBotsToFolder(o, moving, target)),
-      { expect },
-    )) &&
-    !single
-  )
-    clearSelection();
-}
-async function selectionSheet() {
-  const actions = [
-    ['show-selection', '선택만 보기'],
-    ['unhide', '숨긴 선택 해제'],
-    ['move', '폴더로 옮기기'],
-    ['to-root', '폴더 밖으로'],
-    ['new-folder', '새 폴더'],
-    ['tag-selected', '라벨'],
-    ['fav-selected', '즐겨찾기'],
-    ['clear', '선택 해제'],
-  ];
-  const a = await openModal(
-    `<h3>선택 작업 · ${ui.selected.size}개</h3><div class="fm-sheet">${actions.map(([k, t]) => `<button class="fm-btn" data-choice="${k}">${t}</button>`).join('')}</div>`,
-    (m, close) => {
-      m.onclick = (e) => {
-        if (e.target.dataset.choice) close(e.target.dataset.choice);
-      };
-    },
-  );
-  if (a) ACTIONS[a]();
+async function okToEmpty(ids, target) {
+  const empty = emptiedBy(ids, target);
+  if (!empty.length || manage.fields.autoEmpty) return true;
+  const names = empty.slice(0, 5).map((f) => `「${f.name || '이름 없음'}」`).join(', ') + (empty.length > 5 ? ` 외 ${empty.length - 5}개` : '');
+  return askConfirm('폴더가 비게 됩니다', `${names}에 남는 봇이 없습니다. RisuAI는 빈 폴더를 지우므로 폴더도 함께 사라집니다. 되돌리기로 돌아올 수 있습니다.`, { confirm: '옮기기' });
 }
 function filterRail() {
-  for (const b of ui.app.querySelectorAll('.fm-rail [data-folder]')) {
-    b.hidden =
-      !ui.reorder &&
-      !matchMedia('(max-width:760px)').matches &&
-      (manage.folded || !b.textContent.toLowerCase().includes(manage.filter.toLowerCase()));
-  }
+  const q = manage.filter.trim().toLowerCase();
+  for (const b of ui.app.querySelectorAll('.fm-rail [data-folder]'))
+    b.hidden = !ui.reorder && !!q && !b.querySelector('.fm-nav-name').textContent.toLowerCase().includes(q);
 }
 function updateHidden() {
   const seen = new Set(ui.visible);
@@ -226,47 +137,7 @@ function updateHidden() {
 }
 const MANAGE_CSS = `
 .fm-manage{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.fm-manage button,.fm-find-folder,.fm-condition{border:1px solid var(--line-2);background:var(--surface);color:var(--text-2);font-size:12px;padding:6px 9px;border-radius:9px;display:inline-flex;gap:5px;align-items:center;max-width:100%;overflow-wrap:anywhere}
-.fm-manage button:hover,.fm-manage button.on{color:var(--accent-2);background:var(--accent-bg)}
-.fm-filterbar{max-height:22vh;overflow:auto}
-.fm-find-folder,.fm-condition{margin:6px 0;min-width:0;flex:none}
-.fm-condition{width:100%;font-size:15px;padding:12px}
-.fm-split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
-.fm-dest{position:sticky;top:0;align-self:start;background:var(--panel);padding:14px;border:1px solid var(--line);border-radius:13px;max-height:50vh;overflow:auto}
-.fm-dest-row{display:flex;align-items:center;gap:10px;padding:8px;background:var(--surface);margin-top:5px;border-radius:10px;overflow-wrap:anywhere}
-.fm-dest-row .fm-av{width:32px;height:32px;flex:none}
-.fm-dest h4{margin:15px 0 8px;color:var(--accent-2)}
-.fm-dest p{margin:10px 0}
-.fm-app.has-selection .fm-scroll{padding-bottom:155px}
-body:has(.has-selection) .fm-toast{top:10px;bottom:auto;pointer-events:none}
-body:has(.has-selection) .fm-toast button{pointer-events:auto}
-.fm-dest .fm-btn{max-width:100%;overflow:hidden}
-.fm-detail{max-height:18vh;overflow:auto;overflow-wrap:anywhere}
-.fm-sheet{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.fm-sheet .fm-btn{height:44px}
-.fm-selbar{flex-wrap:wrap;justify-content:center;width:max-content}
-.fm-selbar .fm-sheet-open{display:none}
-@media(max-width:760px){
-.fm-rail .fm-find-folder{display:none}
-.fm-selbar{width:auto}
-.fm-split{display:flex;flex-direction:column-reverse}
-.fm-dest{position:static;max-height:30vh}
-.fm-selbar .fm-norm:not(.fm-sheet-open){display:none}
-.fm-selbar .fm-sheet-open{display:inline-flex}
-.fm-modal-back:has(.fm-sheet){align-items:flex-end;padding:0}
-.fm-modal:has(.fm-sheet){width:100%;border-radius:16px 16px 0 0}
-}
+.fm-manage button,.fm-condition{border:1px solid var(--line-2);background:var(--surface);color:var(--text-2);font-size:12px;padding:6px 9px;border-radius:9px;display:inline-flex;gap:5px;align-items:center;max-width:100%;overflow-wrap:anywhere}
+.fm-manage button:hover{color:var(--accent-2);background:var(--accent-bg)}
+.fm-condition{width:100%;margin:6px 0;font-size:15px;padding:12px}
 `;
-function confirmNewMove(ids, name) {
-  const { empty, visible } = moveState(ids, null);
-  if (!empty.length && ids.every((id) => visible.has(id))) return true;
-  const detail = moveDetail(ids, null);
-  return openModal(
-    `<h3>새 폴더 · ${esc(name)}</h3>${detail}
-    <div class="fm-modal-actions"><button class="fm-btn" data-x>취소</button><button class="fm-btn primary" data-apply>만들기</button></div>`,
-    (m, close) => {
-      m.querySelector('[data-x]').onclick = () => close(false);
-      m.querySelector('[data-apply]').onclick = () => allowEmpty(m) && close(true);
-    },
-  );
-}

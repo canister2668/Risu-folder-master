@@ -13,7 +13,7 @@ const fm = async (p) => { for (let i = 0; i < 60; i++) { for (const f of p.frame
     await p.waitForTimeout(3000);
     await p.click('.rs-sidebar-toggle-button'); await p.waitForTimeout(600); await p.locator('.rs-sidebar-menu-popover button:has(svg[fill="#8ea2ff"])').first().click();
     const F = await fm(p); await p.waitForTimeout(2500);
-    await F.click('.fm-nav[data-view="__all__"]'); await p.waitForTimeout(300);
+    await F.evaluate(() => document.querySelector('.fm-app:not(.is-home) .fm-back')?.click()); await p.waitForTimeout(300);
     await F.click('.fm-rail [data-view="__favorites__"]', { button: 'right' }); await p.waitForTimeout(700);
     await F.click('.fm-ctx [data-a="fav-image"]'); await F.waitForSelector('.fm-ip');
     await F.click('.fm-ip-tile[data-tpl="favorite"]'); await p.waitForTimeout(2500);

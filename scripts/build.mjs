@@ -28,6 +28,7 @@ export const SOURCES = [
   'src/ui/favorites.js',
   'src/ui/sidebarplus.js',
   'src/ui/labels.js',
+  'src/ui/tidy.js',
   'src/ui/tools.js',
   'src/ui/reorg.js',
   'src/ui/update.js',

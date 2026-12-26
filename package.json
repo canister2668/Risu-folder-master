@@ -1,6 +1,6 @@
 {
   "name": "risu-folder-master",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "private": true,
   "license": "GPL-3.0-only",
   "author": "Canister",
@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/build.mjs && node --test test/*.test.mjs",
-    "ui": "node scripts/build.mjs && node test/ui.check.cjs && node test/sidebar-dom.check.cjs && node test/sidebar-decoration.check.cjs && node test/picker.check.cjs && node test/folder.check.cjs && node test/extras.check.cjs && node test/shortcut.check.cjs && node test/v12-ux.check.cjs && node test/v13.check.cjs && node test/reorg.check.cjs && node test/signs.check.cjs && node test/update.check.cjs",
+    "ui": "node scripts/build.mjs && node test/ui.check.cjs && node test/sidebar-dom.check.cjs && node test/sidebar-decoration.check.cjs && node test/picker.check.cjs && node test/folder.check.cjs && node test/extras.check.cjs && node test/shortcut.check.cjs && node test/v12-ux.check.cjs && node test/v13.check.cjs && node test/reorg.check.cjs && node test/signs.check.cjs && node test/update.check.cjs && node test/v15.check.cjs",
     "release": "node scripts/build.mjs --release && node scripts/check-release.mjs"
   }
 }

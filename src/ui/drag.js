@@ -1,6 +1,7 @@
-// 순서 편집 모드의 끌어 옮기기. 마우스와 터치를 Pointer Events 하나로 처리한다.
-// 마우스는 5px 움직이면, 터치는 0.3초 길게 누르면 시작한다(그 전에 움직이면 스크롤로 둔다).
-// 화면 DOM을 직접 옮기지 않고 ui.reorder.layout 을 고친 뒤 다시 그린다.
+// 끌어 옮기기. 마우스와 터치를 Pointer Events 하나로 처리한다.
+// 마우스는 언제나 5px 움직이면 시작하고, 놓으면 바로 저장한다(되돌리기 가능).
+// 터치는 길게 누르기가 메뉴라서 순서 편집 중에만 0.3초 길게 눌러 끈다(그 전에 움직이면 스크롤로 둔다).
+// 순서 편집 중에는 ui.reorder.layout 만 고치고, 저장은 편집을 끝낼 때 한 번에 한다.
 
 const drag = {
   pending: null,
@@ -93,27 +94,34 @@ function horizontal(el) {
   return false;
 }
 
+// 봇 사이에 놓아 순서를 바꿀 수 있는 화면인가: 거르거나 정렬하지 않은 폴더 안·폴더 밖.
+function canOrderCards() {
+  return !!ui.reorder || (!ui.query && !ui.folderLabel && ui.folderSort === 'default' && (ui.view === ROOT || !!folderById(ui.view)));
+}
+
 function findTarget(x, y) {
   const hit = document.elementFromPoint(x, y);
   if (!hit || !ui.app.contains(hit)) return null;
   const a = drag.active;
   if (a.kind === 'folder') {
     const nav = hit.closest('.fm-nav[data-folder], .fm-ftile[data-folder]');
-    if (!nav || nav.dataset.folder === a.id) return null;
+    if (!nav || nav.dataset.folder === a.id || nav.closest('.fm-pins')) return null;
     const r = nav.getBoundingClientRect();
     const after = horizontal(nav) ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
     return { el: nav, mark: after ? 'fm-drop-after' : 'fm-drop-before', folder: nav.dataset.folder, after };
   }
   const card = hit.closest('.fm-card');
-  if (card && !a.ids.includes(card.dataset.id)) {
+  if (card && !a.ids.includes(card.dataset.id) && canOrderCards()) {
     const r = card.getBoundingClientRect();
     const after = horizontal(card) ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
     return { el: card, mark: after ? 'fm-drop-after' : 'fm-drop-before', container: card.dataset.container, ref: card.dataset.id, after };
   }
-  if (card) return null;
+  if (card && canOrderCards()) return null;
   const into = hit.closest('.fm-grid[data-container], [data-drop]');
-  if (into) return { el: into, mark: 'fm-drop-into', container: into.dataset.container || into.dataset.drop, ref: null };
-  return null;
+  const key = into && (into.dataset.container || into.dataset.drop);
+  const list = key === ROOT ? currentModel().root : folderById(key)?.data;
+  if (!list || (!ui.reorder && a.ids.every((id) => list.includes(id)))) return null;
+  return { el: into, mark: 'fm-drop-into', container: key, ref: null };
 }
 
 function updateTarget() {
@@ -125,11 +133,10 @@ function updateTarget() {
   if (dest) dest.textContent = destLabel(drag.target);
 }
 
-function applyDrop() {
+function applyDrop(layout) {
   const t = drag.target;
   const a = drag.active;
-  if (!t || !ui.reorder) return false;
-  const layout = ui.reorder.layout;
+  if (!t) return false;
   if (a.kind === 'folder') {
     const list = layout.folders;
     const from = list.findIndex((f) => f.id === a.id);
@@ -151,13 +158,31 @@ function applyDrop() {
   return true;
 }
 
+// 순서 편집이 아닐 때: 놓는 즉시 저장한다.
+async function dropNow(a, t) {
+  if (a.kind === 'bot' && !t.ref) { await moveTo(t.container, a.ids); return; }
+  const { folders, root } = currentModel();
+  const layout = { folders: folders.map((f) => ({ id: f.id, data: [...f.data] })), root: [...root] };
+  const before = JSON.stringify(layout);
+  const expect = JSON.stringify(ui.order);
+  drag.target = t;
+  drag.active = a;
+  const changed = applyDrop(layout);
+  drag.target = null;
+  drag.active = null;
+  if (!changed || JSON.stringify(layout) === before) return;
+  const label = a.kind === 'folder' ? `「${folderById(a.id)?.name || '폴더'}」 순서 바꿈` : a.ids.length === 1 ? `「${botName(a.ids[0]) || '봇'}」 순서 바꿈` : `${a.ids.length}개 순서 바꿈`;
+  await save(label, (o) => applyLayout(o, layout), { expect, after: () => { if (a.kind === 'bot') for (const id of a.ids) ui.selected.delete(id); } });
+}
+
 function endDrag(commit) {
   clearTimeout(drag.timer);
   cancelAnimationFrame(drag.raf);
   drag.timer = null;
   const wasActive = !!drag.active;
   let changed = false;
-  if (wasActive && commit) changed = applyDrop();
+  const now = wasActive && commit && !ui.reorder && drag.target ? [drag.active, drag.target] : null;
+  if (wasActive && commit && ui.reorder) changed = applyDrop(ui.reorder.layout);
   drag.ghost?.remove();
   drag.ghost = null;
   if (ui.app) {
@@ -173,6 +198,7 @@ function endDrag(commit) {
   drag.active = null;
   drag.target = null;
   drag.point = null;
+  if (now) dropNow(...now).catch(toastError);
 }
 
 // 화면 가장자리에 닿으면 스크롤한다.
@@ -202,9 +228,9 @@ function autoScrollLoop() {
 
 function bindDrag(root) {
   root.addEventListener('pointerdown', (e) => {
-    if (!ui.reorder || e.button > 0 || drag.active) return;
-    const el = e.target.closest('.fm-card, .fm-nav[data-folder], .fm-ftile[data-folder]');
-    if (!el || !ui.app.contains(el)) return;
+    if (e.button > 0 || drag.active || (!ui.reorder && (e.pointerType !== 'mouse' || ui.pending || ui.view === VIEW_TIDY))) return;
+    const el = e.target.closest('.fm-card, .fm-nav[data-folder]:not(.fm-to), .fm-ftile[data-folder]');
+    if (!el || !ui.app.contains(el) || e.target.closest('.fm-card button, .fm-ftile-more')) return;
     const kind = el.classList.contains('fm-card') ? 'bot' : 'folder';
     drag.pending = { el, kind, x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType !== 'mouse' };
     if (drag.pending.touch) {
@@ -214,6 +240,7 @@ function bindDrag(root) {
     }
   });
 
+  root.addEventListener('dragstart', (e) => e.preventDefault()); // 그림·버튼의 브라우저 기본 끌기를 막는다
   if (drag.bound) return;
   drag.bound = true;
   window.addEventListener('pointermove', (e) => {

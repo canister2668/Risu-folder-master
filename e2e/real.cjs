@@ -7,7 +7,7 @@ async function openFM(p) {
   await p.click('.rs-sidebar-toggle-button'); await p.waitForTimeout(700); await p.locator('.rs-sidebar-menu-popover button.ico').first().click(); await p.waitForTimeout(1200);
   const item = p.getByText('Risu 폴더 마스터', { exact: true }).first();
   try { await item.waitFor({ timeout: 8000 }); } catch (e) { await L.shot(p, 'real-openfail'); console.log((await p.evaluate(() => document.body.innerText)).slice(0, 600)); throw e; }
-  await item.click(); const F = await fmFrame(p); await F.click('.fm-nav[data-view="__all__"]'); await p.waitForTimeout(300); return F;
+  await item.click(); const F = await fmFrame(p); await F.evaluate(() => document.querySelector('.fm-app:not(.is-home) .fm-back')?.click()); await p.waitForTimeout(300); return F;
 }
 (async () => {
   try {
@@ -22,7 +22,7 @@ async function openFM(p) {
   ok(await F.evaluate(() => document.querySelector('.fm-brand small').textContent) === 'v' + require('../package.json').version, 'running the current build');
   ok(await F.evaluate(() => document.querySelectorAll('.fm-ftile').length >= 3 && document.querySelectorAll('.fm-card').length >= 1), 'manager shows folder tiles and loose bots in the real app');
   await L.shot(p, 'real-manager');
-  await F.click('[data-act="sidebar"]'); await F.click('[data-mode="all"]'); await F.click('[data-cols="3"]'); await F.click('.fm-modal [data-ok]');
+  await F.click('[data-act="settings"]'); await F.click('[data-tab="side"]'); await F.click('[data-mode="all"]'); await F.click('[data-cols="3"]'); await F.click('.fm-modal [data-ok]');
   await p.waitForTimeout(2500);
   await F.click('[data-act="close"]'); await p.waitForTimeout(800);
   let s = await sidebar(p);

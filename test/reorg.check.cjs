@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('/volume2/risu/itemx-plugin/node_modules/playwright');
 const path = require('node:path');
+const nav = require('./nav.cjs');
 
 async function page(browser, setup) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -40,7 +41,7 @@ async function page(browser, setup) {
   await p.addScriptTag({ path: path.join(__dirname, '../dist/risu-folder-master.plugin.js') });
   await p.waitForFunction(() => window.__open);
   await p.evaluate(() => window.__open());
-  await p.waitForSelector('.fm-card:not(.loading)');
+  await nav.root(p);
   return { p, errors };
 }
 
@@ -53,7 +54,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
   const ok = (cond, name, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra !== '' ? ' :: ' + JSON.stringify(extra) : ''}`); if (cond) pass++; else process.exitCode = 1; };
   try {
     const { p, errors } = await page(browser);
-    await p.click('.fm-top [data-act=\"reorg\"]');
+    await nav.tool(p, 'reorg');
     await p.waitForSelector('.fm-rz');
     ok(/분석 0 \/ 6/.test(await p.innerText('[data-rz-an]')), 'starts with nothing analysed for 6 loose bots', await p.innerText('[data-rz-an] b'));
     await p.click('[data-rz-run="need"]');
@@ -70,17 +71,17 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
     const stored = await p.evaluate(() => Object.keys(window.__local.get('risuFolderMaster.profiles')?.by || {}).length);
     ok(stored === 6, 'profiles saved on this device', stored);
     await p.click('.fm-rz [data-ok]');
-    await p.waitForSelector('.fm-rz', { state: 'detached' });
+    await p.waitForSelector('.fm-toast');
     await p.waitForFunction(() => __db.characterOrder[0].data.length === 15);
     ok(true, 'apply moves 5 bots into 블루 아카이브');
-    const snaps = await p.evaluate(() => window.__local.get('risuFolderMaster.snapshots')?.list?.[0]?.label);
+    const snaps = await p.evaluate(() => window.__local.get('risuFolderMaster.snapshots')?.list?.find((x) => x.kind === 'manual')?.label);
     ok(snaps === '폴더 재정리 전', 'pinned snapshot taken before applying', snaps);
     await p.click('[data-act="undo-top"]');
     await p.waitForFunction(() => __db.characterOrder[0].data.length === 10);
     ok(true, 'undo restores');
 
     // 모든 폴더 다시 만들기: 아비도스 폴더는 블루 아카이브로 합쳐 지우고, 동방환유기는 이름 그대로 이어 씀.
-    await p.click('.fm-top [data-act=\"reorg\"]');
+    await nav.tool(p, 'reorg');
     await p.click('[data-rz-scope="all"]');
     ok(await p.getAttribute('[data-rz-scope="all"]', 'aria-pressed') === 'true' && await p.getAttribute('[data-rz-scope="root"]', 'aria-pressed') === 'false', 'scope toggle follows the choice');
     ok(/분석 6 \/ 30/.test(await p.innerText('[data-rz-an]')), 'all scope counts every bot (ghost excluded)', await p.innerText('[data-rz-an] b'));
@@ -104,20 +105,21 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
     ok(await p.evaluate(() => __db.characterOrder[1].color) === 'purple', 'converted folder keeps colour');
 
     // 폴더 메뉴 「이 폴더 나누기」: 범위가 그 폴더로 잡힌다.
+    await nav.root(p);
     await p.click('.fm-rail [data-view="f-th"]', { button: 'right' }).catch(() => {});
     const hasItem = await p.$('.fm-ctx [data-a="reorg-split"]');
     if (hasItem) {
       await hasItem.click();
       await p.waitForSelector('.fm-rz');
       ok(/동방환유기」 나누기/.test(await p.innerText('.fm-rz [data-rz-scope="folder"]')) && await p.getAttribute('[data-rz-scope="folder"]', 'aria-pressed') === 'true', 'folder menu opens split scope');
-      await p.click('.fm-rz [data-x]');
+      await nav.home(p);
     } else ok(false, 'folder menu has split item');
     ok(errors.length === 0, 'no page errors', errors);
     await p.close();
 
     // 모델 오류는 창에 그대로 보인다.
     const b = await page(browser, () => { window.__llmFail = true; });
-    await b.p.click('.fm-top [data-act=\"reorg\"]');
+    await nav.tool(b.p, 'reorg');
     await b.p.click('[data-rz-run="need"]');
     await b.p.waitForSelector('[data-rz-an] .fm-note.warn');
     ok(/API 키가 없습니다/.test(await b.p.innerText('[data-rz-an] .fm-note')), 'model failure is shown', await b.p.innerText('[data-rz-an] .fm-note'));
@@ -126,9 +128,9 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 응답이 잘려도 빠진 봇을 작은 묶음으로 다시 물어 모두 채운다. 분석 중 창을 닫아도 계속된다.
     const d = await page(browser, () => { window.__llmCut = true; window.__llmDelay = 400; });
-    await d.p.click('.fm-top [data-act=\"reorg\"]');
+    await nav.tool(d.p, 'reorg');
     await d.p.click('[data-rz-run="need"]');
-    await d.p.click('.fm-rz [data-x]');
+    await nav.home(d.p);
     await d.p.waitForFunction(() => Object.keys(window.__local.get('risuFolderMaster.profiles')?.by || {}).length === 6, null, { timeout: 15000 });
     ok(true, 'truncated replies: all 6 bots filled after closing the dialog');
     const calls = await d.p.evaluate(() => window.__llm.length);
@@ -139,7 +141,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 스트리밍 응답도 읽는다.
     const f = await page(browser, () => { window.__llmStream = true; });
-    await f.p.click('.fm-top [data-act=\"reorg\"]');
+    await nav.tool(f.p, 'reorg');
     await f.p.click('[data-rz-run="need"]');
     await f.p.waitForFunction(() => /분석 6 \/ 6/.test(document.querySelector('[data-rz-an]')?.innerText || ''));
     ok(true, 'streaming replies are read to the end');
@@ -147,7 +149,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 한 봇 때문에 묶음 전체가 빈 응답이면 반으로 나눠 그 봇만 실패로 남긴다(끝에 한 번 더 묻는다).
     const g = await page(browser, () => { window.__llmBlock = '세리카'; });
-    await g.p.click('.fm-top [data-act=\"reorg\"]');
+    await nav.tool(g.p, 'reorg');
     await g.p.click('[data-rz-run="need"]');
     await g.p.waitForFunction(() => /분류하지 못한 봇/.test(document.querySelector('[data-rz-an]')?.innerText || ''), null, { timeout: 40000 });
     const gt = await g.p.innerText('[data-rz-an]');
@@ -156,9 +158,8 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 폴더 마스터를 닫아도 분석이 이어지고, RisuAI 화면 위쪽 진행 막대 → 완료 표시 → 누르면 재정리 창이 열린다.
     const e = await page(browser, () => { window.__single = true; window.__singleDelay = 120; window.__llmDelay = 700; });
-    await e.p.click('.fm-top [data-act=\"reorg\"]');
+    await nav.tool(e.p, 'reorg');
     await e.p.click('[data-rz-run="need"]');
-    await e.p.click('.fm-rz [data-x]');
     await e.p.click('[data-act="close"]');
     const pill = () => e.p.evaluate(() => (window.__rootEls || []).find((x) => x['x-id'] === 'risu-folder-master-progress') || null);
     await e.p.waitForFunction(() => (window.__rootEls || []).some((x) => x['x-id'] === 'risu-folder-master-progress' && /폴더 재정리 · (봇 소개 읽는 중|AI 분류 중)/.test(x.html)), null, { timeout: 8000 });
@@ -180,7 +181,7 @@ const folders = (p) => p.evaluate(() => __db.characterOrder.filter((x) => typeof
 
     // 해적판(single): 기기 캐시에만 있는 봇은 소개를 다시 읽고 나서 묻는다.
     const c = await page(browser, () => { window.__single = true; window.__singleDelay = 10; });
-    await c.p.click('.fm-top [data-act=\"reorg\"]');
+    await nav.tool(c.p, 'reorg');
     await c.p.click('[data-rz-run="need"]');
     await c.p.waitForSelector('[data-rz-pick]', { timeout: 15000 });
     ok(await c.p.evaluate(() => window.__llm[0].user.includes('설명: 블루 아카이브 팬봇 설명')), 'single mode reads description before asking');

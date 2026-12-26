@@ -9,7 +9,7 @@ const fm = async (p) => { for (let i = 0; i < 80; i++) { for (const f of p.frame
     await p.click('.rs-sidebar-toggle-button'); await p.waitForTimeout(700);
     await p.locator('.rs-sidebar-menu-popover button:has(svg[fill="#8ea2ff"])').first().click();
     const F = await fm(p); await p.waitForTimeout(800);
-    await F.click('.fm-nav[data-view="__all__"]').catch(() => {}); await p.waitForTimeout(2500);
+    await F.evaluate(() => document.querySelector('.fm-app:not(.is-home) .fm-back')?.click()).catch(() => {}); await p.waitForTimeout(2500);
     await p.screenshot({ path: path.join(OUT, '09_mobile_home.png') });
     await F.click('.fm-ftile >> nth=0'); await p.waitForTimeout(2000);
     await p.screenshot({ path: path.join(OUT, '10_mobile_folder.png') });

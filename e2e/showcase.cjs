@@ -52,7 +52,7 @@ const shot = (p, n, clip) => p.screenshot({ path: path.join(OUT, n + '.png'), cl
       ({ ctx, p } = await L.open(1280, 860)); stop = L.autoYes(p); await p.waitForTimeout(9000);
     }
     // 1. 첫 화면
-    let F = await openFM(p); await F.click('.fm-nav[data-view="__all__"]'); await p.waitForTimeout(2500);
+    let F = await openFM(p); await F.evaluate(() => document.querySelector('.fm-app:not(.is-home) .fm-back')?.click()); await p.waitForTimeout(2500);
     await shot(p, '01_home');
     // 2. 폴더 열고 고르기
     await F.click('.fm-ftile >> nth=0'); await p.waitForTimeout(1500);
@@ -64,11 +64,11 @@ const shot = (p, n, clip) => p.screenshot({ path: path.join(OUT, n + '.png'), cl
     await p.keyboard.press('Escape'); await p.waitForTimeout(400); await F.click('[data-act="clear"]').catch(() => {});
     // 4. 순서 편집
     await F.click('[data-act="back"]'); await p.waitForTimeout(800);
-    await F.click('[data-act="reorder"]'); await p.waitForTimeout(1000);
+    await (F.click('[data-act="tidy"]').then(() => F.click('.fm-task-more [data-act="reorder"]'))); await p.waitForTimeout(1000);
     await shot(p, '04_reorder');
     await F.click('[data-act="reorder-cancel"]'); await p.waitForTimeout(600);
     // 5. 사이드바 3열
-    await F.click('[data-act="sidebar"]'); await F.click('[data-mode="all"]'); await F.click('[data-cols="3"]'); await p.waitForTimeout(500);
+    await F.click('[data-act="settings"]'); await F.click('[data-tab="side"]'); await F.click('[data-mode="all"]'); await F.click('[data-cols="3"]'); await p.waitForTimeout(500);
     await shot(p, '05_sidebar_dialog');
     await F.click('.fm-modal [data-ok]'); await p.waitForTimeout(2000);
     await F.click('[data-act="close"]'); await p.waitForTimeout(1200);
@@ -84,7 +84,7 @@ const shot = (p, n, clip) => p.screenshot({ path: path.join(OUT, n + '.png'), cl
     // 7. 휴대폰
     ({ ctx, p } = await L.open(390, 844, '/tmp/fm-e2e-profile')); stop = L.autoYes(p); await p.waitForTimeout(9000);
     F = await openFM(p).catch(async (e) => { await shot(p, 'mob_fail'); throw e; });
-    await F.click('.fm-nav[data-view="__all__"]').catch(() => {}); await p.waitForTimeout(2500);
+    await F.evaluate(() => document.querySelector('.fm-app:not(.is-home) .fm-back')?.click()).catch(() => {}); await p.waitForTimeout(2500);
     await shot(p, '09_mobile_home');
     stop(); await ctx.close();
     console.log(p.__logs.filter((x) => /PAGEERROR/.test(x)).slice(-5).join('\n'));

@@ -27,7 +27,9 @@ function toastError(err) {
 
 // body 는 HTML 문자열. setup(modal, close) 에서 이벤트를 단다.
 // 열려 있는 동안 뒤 화면은 inert, Tab 은 창 안에서만 돌고, 닫으면 연 버튼으로 포커스를 돌려준다.
-function openModal(html, setup) {
+function openModal(html, setup, { tool = false } = {}) {
+  // 정리 도구는 정리 센터 오른쪽 칸에 그린다(tidy.js).
+  if (tool && ui.app && ui.view === VIEW_TIDY) return mountPane(html, setup);
   const opener = document.activeElement;
   const app = document.querySelector('.fm-root');
   const back = document.createElement('div');

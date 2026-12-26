@@ -1,10 +1,10 @@
 //@name risu_folder_master
-//@display-name 📁 Risu 폴더 마스터 v1.4.2
+//@display-name 📁 Risu 폴더 마스터 v1.5.0
 //@api 3.0
-//@version 1.4.2
+//@version 1.5.0
 //@update-url https://raw.githubusercontent.com/canister2668/Risu-folder-master/main/dist/risu-folder-master.plugin.js
 
-// Risu 폴더 마스터 v1.4.2 — RisuAI 봇 폴더 관리 + 사이드바 여러 열 배열
+// Risu 폴더 마스터 v1.5.0 — RisuAI 봇 폴더 관리 + 사이드바 여러 열 배열
 // 소스: https://github.com/canister2668/Risu-folder-master (이 파일은 scripts/build.mjs 가 만든다. 직접 고치지 말 것)
 //
 // Copyright (C) 2026 Canister
@@ -14,7 +14,7 @@
 // RisuAI 공식 플러그인이 아니며, RisuAI 개발자와 관계없습니다.
 (() => {
 'use strict';
-const FM_VERSION = "1.4.2";
+const FM_VERSION = "1.5.0";
 const FM_UPDATE_URL = "https://raw.githubusercontent.com/canister2668/Risu-folder-master/main/dist/risu-folder-master.plugin.js";
 
 // ── src/core/util.js ──
@@ -2205,7 +2205,7 @@ const COLOR_NAMES = {
 
 const APP_CSS = `
 :root{
-  --root-scrim:rgba(5,7,12,.76);
+  --root-scrim:rgba(5,7,12,.7);
   --modal-scrim:rgba(4,6,11,.68);
   --bg:#0c0f15;--panel:#11151e;--surface:#171c27;--surface-2:#1e2534;--surface-3:#262f42;
   --line:rgba(255,255,255,.075);--line-2:rgba(255,255,255,.13);--line-strong:rgba(255,255,255,.21);
@@ -2241,17 +2241,20 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-root{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:var(--root-scrim)}
 .fm-app{user-select:none;-webkit-user-select:none;position:relative;width:min(1160px,100%);height:min(840px,100%);display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line-2);border-radius:20px;overflow:hidden;box-shadow:var(--shadow-app)}
 
-/* 상단 바 */
-.fm-top{display:flex;align-items:center;gap:9px;padding:11px 14px 11px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
-.fm-brand{display:flex;align-items:center;gap:10px;min-width:0;width:234px;flex:none}
-.fm-logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--button-text);background:var(--logo-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 3px 10px rgba(0,0,0,.22)}
+/* 상단 바: 한 줄에 제목·검색·정리 센터·되돌리기·설정 */
+.fm-top{display:flex;align-items:center;gap:8px;height:56px;flex:none;padding:0 12px 0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.fm-brand{flex:none}
+.fm-app:not(.is-home) :is(.fm-logo,.fm-brand){display:none}
+.fm-logo{flex:none;width:32px;height:32px;border-radius:11px;display:grid;place-items:center;color:var(--button-text);background:var(--logo-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 3px 10px rgba(0,0,0,.22)}
 .fm-logo .fm-i{width:18px;height:18px}
-.fm-brand b{display:block;font-size:14.5px;font-weight:750;letter-spacing:-.02em;white-space:nowrap}
-.fm-brand small{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);white-space:nowrap}
 .fm-ver{padding:0 5px;border-radius:5px;background:var(--surface-2);font-size:10px;font-weight:650}
 .fm-ver.new{border:0;color:#fff;background:var(--accent,#7c8cff);cursor:pointer;font:inherit;font-size:10px;font-weight:700}
 
 .fm-search{position:relative;flex:1;min-width:140px;max-width:440px}
+.fm-top .fm-search{flex:0 1 330px;margin-left:auto}
+.fm-top .fm-search-open{display:none}
+.fm-tidy-btn em{min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:750;background:var(--warn);color:var(--bg)}
+.fm-tidy-btn.on{border-color:var(--accent-line);background:var(--accent-bg);color:var(--text)}
 .fm-search>.fm-i{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--faint);width:15px;height:15px;pointer-events:none}
 .fm-search input{user-select:text;-webkit-user-select:text;width:100%;height:36px;padding:0 36px 0 34px;border-radius:11px;border:1px solid var(--line-2);background:var(--bg);outline:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.12);transition:border-color .14s,box-shadow .14s}
 .fm-top .fm-search input{padding-right:58px}
@@ -2264,7 +2267,6 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-search.has-val .fm-search-clear{display:grid}
 .fm-search.has-val .fm-kbd{display:none}
 .fm-spacer{flex:1}
-.fm-divider{width:1px;height:20px;background:var(--line-2);margin:0 1px;flex:none}
 
 .fm-seg{display:inline-flex;padding:3px;gap:2px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
 .fm-seg button{width:30px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--muted);transition:background-color .12s,color .12s}
@@ -2279,24 +2281,12 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-btn.danger:hover:not(:disabled){filter:brightness(1.08)}
 .fm-btn.ghost{background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)}
 .fm-btn.ghost:hover:not(:disabled){background:var(--surface);color:var(--text)}
-.fm-btn.pill-undo{background:var(--accent-bg);border-color:var(--accent-line);color:var(--accent-2);box-shadow:none}
-.fm-btn .fm-sub{font-size:11px;font-weight:500;color:var(--muted)}
 .fm-btn.on{border-color:var(--accent-line);background:var(--accent-bg);color:var(--text)}
 .fm-icon{width:34px;padding:0;justify-content:center}
 
-.fm-menu-wrap{position:relative}
-.fm-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:240px;max-height:min(78vh,620px);overflow:auto;padding:6px;border-radius:14px;background:var(--surface);border:1px solid var(--line-2);box-shadow:var(--shadow-pop);display:none}
-.fm-menu.open{display:block}
-.fm-menu h6{font-size:10.5px;font-weight:700;letter-spacing:.05em;color:var(--faint);padding:9px 10px 3px}
-.fm-menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
-.fm-menu button{width:100%;height:35px;padding:0 10px;border-radius:8px;display:flex;align-items:center;gap:9px;text-align:left;color:var(--text-2);font-weight:550}
-.fm-menu button:hover:not(:disabled){background:var(--surface-2);color:var(--text)}
-.fm-menu button.on{color:var(--accent-2)}
-.fm-menu small{margin-left:auto;color:var(--muted);font-size:11px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fm-menu small:empty{display:none}
 
 [hidden]{display:none!important}
-.fm-mob{display:none!important}
+.fm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .fm-only-mobile{display:none!important}
 
 .fm-busy{display:none;align-items:center;gap:6px;color:var(--muted);font-size:12px}
@@ -2320,6 +2310,8 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 
 /* 본문: 좌측 레일 + 메인 */
 .fm-body{flex:1;display:grid;grid-template-columns:250px minmax(0,1fr);min-height:0}
+.no-rail .fm-body{grid-template-columns:minmax(0,1fr)}
+.no-rail .fm-rail-col{display:none}
 .fm-rail-col{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--panel)}
 .fm-rail{flex:1;min-height:0;overflow:auto;padding:10px 9px 16px;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px}
 .fm-rail-label{display:flex;align-items:center;justify-content:space-between;padding:13px 8px 5px;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
@@ -2330,19 +2322,23 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-nav-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fm-nav-count{min-width:22px;height:19px;padding:0 6px;border-radius:99px;display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--muted);background:var(--bg)}
 .fm-nav.on .fm-nav-count{background:var(--accent-bg);color:var(--accent-2)}
+/* 봇을 고른 동안: 왼쪽 목록이 옮길 곳이 된다 */
+.is-moving .fm-rail-col{background:linear-gradient(var(--accent-bg),var(--accent-bg)),var(--panel)}
+.fm-rail-hd{padding:12px 14px 3px}
+.fm-rail-hd b{display:block;font-size:13.5px;font-weight:700}
+.fm-rail-hd small{font-size:11.5px;color:var(--muted)}
+.fm-nav.fm-to{cursor:pointer}
+.fm-nav.fm-to:hover:not(:disabled){background:var(--accent);color:var(--button-text)}
+.fm-nav.fm-to:hover:not(:disabled) .fm-nav-count{background:transparent;color:inherit;font-weight:700}
+.fm-nav.fm-to:disabled{opacity:.5;cursor:default;background:none}
+.fm-nav.fm-to u{display:none;text-decoration:none}
+.fm-nav.fm-to:is(:hover,:focus-visible) u{display:inline}
+.fm-nav.fm-to .fm-nav-count{display:block;line-height:19px}
+.fm-find-folder{flex:none;height:32px;margin:9px 9px 0;padding:0 10px;border-radius:9px;border:1px solid var(--line-2);background:var(--bg);outline:none;user-select:text;-webkit-user-select:text}
+.fm-find-folder:focus{border-color:var(--accent)}
+.fm-find-folder::placeholder{color:var(--faint)}
+.is-reorder .fm-find-folder{display:none}
 .fm-nav.empty .fm-nav-name{color:var(--faint);text-decoration:line-through}
-
-/* 좌측 레일 하단 사이드바 배열 상태 카드 */
-.fm-rail-foot{padding:10px 9px 12px;border-top:1px solid var(--line);background:var(--panel)}
-.fm-sb-chip{width:100%;display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:11px;background:var(--surface);border:1px solid var(--line-2);box-shadow:inset 0 1px 0 var(--shine),var(--shadow-card);text-align:left;transition:background-color .12s,border-color .12s}
-.fm-sb-chip:hover{background:var(--surface-2);border-color:var(--line-strong)}
-.fm-sb-chip.on{border-color:var(--accent-line);background:var(--accent-bg)}
-.fm-sb-chip .fm-i{color:var(--accent-2);width:17px;height:17px}
-.fm-sb-chip div{min-width:0;flex:1}
-.fm-sb-chip b{display:block;font-size:12px;font-weight:650;color:var(--text);line-height:1.25}
-.fm-sb-chip small{display:block;font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fm-sb-badge{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;background:var(--bg);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
-.fm-sb-chip.on .fm-sb-badge{background:var(--accent);color:var(--button-text);border-color:transparent}
 
 /* 폴더 썸네일 (이니셜 폴더 탭 · 스마트 콜라주 · 그림) */
 .fm-thumb{position:relative;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;overflow:hidden;color:#fff;background:var(--c,#4b556b);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
@@ -2373,32 +2369,41 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-app.is-reorder .fm-nav[data-folder] .fm-grip{display:block}
 
 /* 메인 영역 */
-.fm-main{position:relative;display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0;min-width:0;background:var(--bg)}
-.fm-head{display:flex;align-items:center;gap:13px;padding:15px 20px 13px;min-width:0;border-bottom:1px solid var(--line)}
-.fm-head.is-folder{background:linear-gradient(180deg,var(--accent-bg) 0%,transparent 100%)}
-.fm-head .fm-thumb{width:42px;height:42px;border-radius:12px}
-.fm-back{position:relative;flex:none;border-radius:12px;transition:transform .12s}
-.fm-back:hover .fm-thumb{filter:brightness(1.1)}
-.fm-back:active{transform:scale(.95)}
-.fm-back-arrow{position:absolute;left:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--button-text);border:2px solid var(--bg)}
-.fm-back-arrow .fm-i{width:11px;height:11px;stroke-width:2.6}
-.fm-head .fm-thumb .fm-i{width:20px;height:20px}
-.fm-head-text{min-width:0;flex:1}
-.fm-head-text h2{font-size:18px;font-weight:750;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fm-head-text p{font-size:12px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fm-head-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.fm-main{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg)}
+.fm-head{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto}
+.is-tidy .fm-head,.fm-app:not(.is-home) .fm-head{flex:1 1 auto}
+.fm-head .fm-thumb{width:34px;height:34px;border-radius:10px;flex:none}
+.fm-head .fm-thumb .fm-i{width:17px;height:17px}
+.fm-back{flex:none;margin-left:-6px;color:var(--text-2)}
+.fm-back .fm-i{width:20px;height:20px}
+.fm-head-text{min-width:0;display:flex;align-items:baseline;gap:9px}
+.fm-head-text h2{font-size:16.5px;font-weight:750;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fm-head-text p{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1000 auto}
 
-/* 폴더 내부 정렬·라벨 빠른 필터 바 */
-.fm-filterbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+/* 제목 아래 한 줄: 왼쪽은 거르기, 오른쪽은 동작 */
+.fm-filterbar{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding:11px 20px 3px}
 .fm-filterbar:empty{display:none}
-.fm-fchip{display:inline-flex;align-items:center;gap:5px;height:27px;padding:0 10px;border-radius:99px;font-size:11.5px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--line);white-space:nowrap;transition:background-color .12s,border-color .12s,color .12s}
+.fm-bar-l,.fm-bar-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.fm-bar-r{margin-left:auto}
+.fm-bar-r .fm-btn{height:32px}
+.fm-touch{display:none}
+.fm-qchip{height:32px;display:inline-flex;align-items:center;gap:7px;padding:0 12px;border-radius:99px;border:1px solid var(--line-2);background:var(--surface);color:var(--text-2);font-size:12.5px;font-weight:600;white-space:nowrap;transition:background-color .12s,color .12s}
+.fm-qchip:hover{background:var(--surface-2);color:var(--text)}
+.fm-qchip .fm-i{width:14px;height:14px;color:var(--muted)}
+.fm-qchip b{font-weight:600;color:var(--muted)}
+.fm-qchip i{width:8px;height:8px;border-radius:50%;background:var(--lc,var(--muted))}
+.fm-sel{position:relative;display:inline-flex;align-items:center;flex:none}
+.fm-sel select{appearance:none;-webkit-appearance:none;height:32px;padding:0 28px 0 12px;border-radius:99px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font-size:12.5px;font-weight:600;cursor:pointer}
+.fm-sel option{background:var(--surface);color:var(--text)}
+.fm-sel .fm-i{position:absolute;right:9px;width:13px;height:13px;color:var(--muted);pointer-events:none}
+.fm-fchip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;font-size:12.5px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--line);white-space:nowrap;flex:none;transition:background-color .12s,border-color .12s,color .12s}
 .fm-fchip:hover{background:var(--surface-2);color:var(--text)}
 .fm-fchip.on{background:var(--accent-bg);border-color:var(--accent-line);color:var(--text)}
-.fm-fchip i{width:7px;height:7px;border-radius:50%;background:var(--lc,var(--muted));flex:none}
-.fm-save-order{margin-left:auto;height:27px;padding:0 10px;border-radius:8px;font-size:11.5px;font-weight:650;color:var(--accent-2);background:var(--accent-bg);border:1px solid var(--accent-line);white-space:nowrap}
+.fm-fchip i{width:8px;height:8px;border-radius:50%;background:var(--lc,var(--muted));flex:none}
+.fm-save-order{height:32px;padding:0 12px;border-radius:99px;font-size:12.5px;font-weight:650;color:var(--accent-2);background:var(--accent-bg);border:1px solid var(--accent-line);white-space:nowrap;flex:none}
 .fm-save-order:hover{filter:brightness(1.1)}
 
-.fm-scroll{min-height:0;overflow:auto;padding:15px 20px 104px;overscroll-behavior:contain}
+.fm-scroll{flex:1;min-height:0;overflow:auto;padding:12px 20px 104px;overscroll-behavior:contain}
 .fm-section{margin-bottom:22px;content-visibility:auto;contain-intrinsic-size:auto 240px}
 .fm-section-head{display:flex;align-items:center;gap:8px;margin:2px 0 11px;min-width:0}
 .fm-section-head .fm-dot{width:8px;height:8px;border-radius:3px;background:var(--c,var(--muted));flex:none}
@@ -2428,6 +2433,9 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-ftile .fm-grip{display:none;position:absolute;top:6px;left:6px;width:14px;height:14px;color:var(--faint)}
 .fm-app.is-reorder .fm-ftile{cursor:grab}
 .fm-app.is-reorder .fm-ftile .fm-grip{display:block}
+.fm-ftile.fm-new{background:transparent;border:1px dashed var(--line-strong);box-shadow:none;color:var(--muted)}
+.fm-ftile.fm-new .fm-thumb{background:var(--surface);color:var(--muted);box-shadow:none}
+.fm-ftile.fm-new b{color:var(--text-2)}
 .fm-ftile.empty b{color:var(--faint);text-decoration:line-through}
 .fm-ftile.fm-drop-before{box-shadow:-3px 0 0 -1px var(--accent)}
 .fm-ftile.fm-drop-after{box-shadow:3px 0 0 -1px var(--accent)}
@@ -2473,23 +2481,25 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-warn{color:var(--warn)}
 .fm-card.failed .fm-name{color:var(--warn)}
 .fm-card:focus-visible{outline:2px solid var(--accent-2);outline-offset:1px}
-.fm-app.is-locating [data-act="locate-folder"]{pointer-events:none;opacity:.35}
 .fm-count{padding:0 10px 0 6px;font-weight:750;font-size:12.5px;color:var(--accent-2);white-space:nowrap;border-radius:8px;min-height:32px}
 .fm-count:hover{background:var(--accent-bg)}
-.fm-sheet{display:grid;gap:6px;margin-top:8px}
-.fm-sheet .fm-btn{height:44px;justify-content:flex-start}
-.fm-pick-search{display:block;max-width:none;margin:10px 0 8px}
+.fm-modal.fm-pick-modal{width:min(620px,100%);padding:0;display:flex;flex-direction:column;overflow:hidden}
+.fm-pick-modal>*{flex:none}
+.fm-pick-search{display:block;max-width:none;margin:12px 16px 0}
 .fm-pick-search input{height:38px}
-.fm-picker .fm-nav{min-height:42px}
-.fm-picker .fm-nav-name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
-.fm-picker .fm-nav:disabled{opacity:.5;cursor:default}
 .fm-pick-new{margin-top:6px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;padding-top:10px}
+.fm-pick-modal .fm-folders{flex:0 1 auto;min-height:0;max-height:none;overflow:auto;margin:0;padding:14px 16px 18px;overscroll-behavior:contain}
+.fm-pick:disabled{opacity:.45;transform:none}
+.fm-pick-none{grid-column:1/-1}
 .fm-ghost-dest{grid-column:1/-1;font-size:11px;font-weight:650;color:var(--accent-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fm-ghost-dest:empty{display:none}
 .fm-link{color:var(--accent-2);font-weight:650;text-decoration:underline;text-underline-offset:2px}
+.fm-sheet{display:grid;gap:6px;margin-top:8px}
+.fm-sheet .fm-btn{height:44px;justify-content:flex-start}
 .fm-cmds{display:flex;flex-wrap:wrap;gap:6px}
 
 /* 선택 막대 */
+.fm-app:not(.no-rail) .fm-selbar [data-act="move"]{display:none}
 .fm-selbar{position:absolute;left:50%;bottom:18px;z-index:30;display:flex;align-items:center;gap:6px;padding:7px 8px 7px 10px;border-radius:16px;background:var(--surface-2);border:1px solid var(--accent-line);box-shadow:var(--shadow-pop);transform:translate(-50%,140%);opacity:0;visibility:hidden;transition:transform .18s ease,opacity .18s,visibility .18s;max-width:calc(100% - 24px)}
 .has-selection .fm-selbar{transform:translate(-50%,0);opacity:1;visibility:visible}
 .fm-app.is-reorder .fm-selbar{transform:translate(-50%,140%);opacity:0;visibility:hidden}
@@ -2520,7 +2530,9 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 body:has(.fm-modal-back) .fm-toast{bottom:auto;top:14px}
 @keyframes fm-in{from{opacity:0;transform:translate(-50%,8px)}}
 
-.fm-modal-back{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:16px;background:var(--modal-scrim)}
+.fm-modal-back{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:16px}
+/* 창 바깥은 --root-scrim 으로 옅게만 덮는다. 대화상자가 떠도 바깥이 더 어두워지지 않게 이 창 안쪽만 덮는다. */
+body:has(.fm-modal-back) .fm-app::after{content:"";position:absolute;inset:0;z-index:140;background:var(--modal-scrim)}
 .fm-modal{width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px;border-radius:18px;background:var(--panel);border:1px solid var(--line-2);box-shadow:var(--shadow-pop)}
 .fm-modal h3{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:750;letter-spacing:-.015em;margin-bottom:5px}
 .fm-modal h3 .fm-i{color:var(--accent-2);width:18px;height:18px}
@@ -2540,12 +2552,6 @@ body:has(.fm-modal-back) .fm-toast{bottom:auto;top:14px}
 .fm-option small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);margin-top:2px}
 .fm-option:hover:not(:disabled){border-color:var(--line-strong);background:var(--surface-2)}
 .fm-option.on{border-color:var(--accent);background:var(--accent-bg);color:var(--text)}
-.fm-preview{display:flex;gap:12px;margin-top:14px;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
-.fm-mini{display:grid;gap:3px;align-content:start;padding:6px;border-radius:8px;background:var(--surface);flex:none}
-.fm-mini i{width:12px;height:12px;border-radius:3px;background:var(--line-strong)}
-.fm-mini i.f{background:var(--accent)}
-.fm-preview p{font-size:12px;color:var(--muted);align-self:center}
-.fm-preview b{color:var(--text)}
 .fm-note{margin-top:12px;padding:10px 12px;border-radius:11px;background:var(--info-bg);border:1px solid var(--info-line);color:var(--text-2);font-size:12px;line-height:1.5}
 .fm-note.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
 .fm-swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -2633,67 +2639,90 @@ body:has(.fm-modal-back) .fm-toast{bottom:auto;top:14px}
 .fm-set-row small{display:block;font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:1px}
 .fm-set-row.fm-sub-row{border-top:0;padding:4px 0 4px 52px}
 .fm-set-row+.fm-chips{margin-top:2px}
+.fm-side-set{display:grid;grid-template-columns:minmax(0,1fr) 172px;gap:20px}
+.fm-side-set aside{position:sticky;top:12px;align-self:start;display:grid;gap:8px;justify-items:center;padding:12px 8px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.fm-side-set aside>b{font-size:12px;color:var(--muted)}
+.fm-side-set aside>small{font-size:11.5px;color:var(--muted)}
+.fm-side-set .fm-cols{margin-top:7px}
+.fm-side-set .fm-sidebar-decor+.fm-note{margin-top:12px}
+.fm-sbp{--s:min(38px,calc((152px - (var(--n) - 1) * 6px) / var(--n)));display:grid;grid-template-columns:repeat(var(--n),var(--s));gap:6px;align-content:start;justify-content:center;width:100%;height:300px;overflow:hidden}
+.fm-sbp-i>*{width:100%!important;height:100%!important}
+.fm-sbp-i{display:block;width:100%;aspect-ratio:1}
+.fm-sbp-in{grid-column:1/-1;justify-self:center;display:grid;grid-template-columns:repeat(var(--m),min(34px,calc((140px - (var(--m) - 1) * 5px) / var(--m))));gap:5px;padding:5px;border-radius:9px;border:1px solid var(--line-strong);background:var(--surface)}
+.fm-sbp.flat .fm-sbp-in{border-color:transparent}
+.fm-sbp .fm-av,.fm-sbp .fm-thumb{border-radius:8px}
+.fm-count-note{color:var(--muted);font-size:11.5px}
 .fm-set-body .fm-note{margin:0 0 12px}
-.fm-set-grid-card{display:flex;align-items:center;gap:12px;padding:11px 13px;margin:0 0 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line-2)}
-.fm-set-grid-card div{flex:1;min-width:0}
-.fm-set-grid-card b{display:block;font-size:13px}
-.fm-set-grid-card small{display:block;font-size:11.5px;color:var(--muted)}
 
 @media (max-width:760px){
-  .fm-mob{display:inline-flex!important}
-  .fm-nav.fm-mob{display:grid!important}
-  .fm-desk{display:none!important}
-  .fm-rail-foot{display:none}
-  .fm-brand{width:auto}
-  .fm-brand div{display:none}
-  .fm-divider{display:none}
-  .fm-head .fm-btn,.fm-selbar .fm-btn{height:40px}
-  .fm-selbar .fm-text,.fm-head .fm-text{display:inline!important}
-  .fm-top .fm-text{display:inline!important}
-  .fm-top .fm-btn{padding:0 9px}
-  .fm-top .fm-btn.fm-icon{padding:0}
-  .fm-top .fm-btn.pill-undo .fm-text{display:none!important}
   .fm-only-mobile{display:inline!important}
-  .fm-menu .fm-only-mobile{display:flex!important}
   .fm-only-desktop{display:none}
-  .fm-seg{display:none}
-  .fm-top .fm-btn .fm-sub{display:none}
   .fm-root{padding:0}
   .fm-app{width:100%;height:100%;border-radius:0;border:0}
-  .fm-top{flex-wrap:wrap;gap:7px;padding:9px 10px}
-  .fm-brand small{display:none}
-  .fm-search{order:10;flex:1 1 100%;max-width:none}
-  .fm-top .fm-search input{padding-right:34px}
-  .fm-btn .fm-text{display:none}
-  .fm-btn:not(.fm-icon){padding:0 10px}
-  .fm-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-  .fm-rail-col{border-right:0;border-bottom:1px solid var(--line)}
-  .fm-rail{flex-direction:row;gap:6px;overflow-x:auto;overflow-y:hidden;padding:7px 10px;scrollbar-width:none}
-  .fm-rail::-webkit-scrollbar{display:none}
-  .fm-rail-label{display:none}
-  .fm-nav{width:auto;flex:none;min-height:34px;grid-template-columns:22px auto auto;gap:6px;padding:4px 9px 4px 6px;background:var(--surface);border:1px solid var(--line);font-size:12.5px}
-  .fm-nav.on::before{display:none}
-  .fm-nav.on{background:var(--accent-bg);border-color:var(--accent-line);box-shadow:none}
-  .fm-nav .fm-thumb{width:22px;height:22px;border-radius:6px}
-  .fm-nav-name{max-width:110px}
-  .fm-head{flex-wrap:wrap;padding:10px 12px 9px;gap:10px}
-  .fm-head .fm-thumb{width:36px;height:36px;border-radius:10px}
-  .fm-head-text h2{font-size:16px}
-  .fm-head:not(.compact) .fm-head-actions{width:100%;justify-content:flex-start}
-  .fm-filterbar{padding:8px 12px;gap:6px}
-  .fm-scroll{padding:11px 12px 120px}
+  .fm-top{gap:0;padding:0 4px 0 12px}
+  .fm-top .fm-btn{height:44px;min-width:40px}
+  .fm-top .fm-icon{width:40px}
+  .fm-logo{margin-right:9px}
+  .fm-brand{margin-left:8px}
+  .fm-brand .fm-ver:not(.new){display:none}
+  .fm-head,.is-home .fm-head{flex:1 1 auto;gap:8px}
+  .fm-head-text{display:block}
+  .fm-head-text h2{font-size:16px;line-height:1.25}
+  .fm-head-text p{font-size:11.5px}
+  .fm-app:not(.is-home) [data-act="settings"]{display:none}
+  [data-act="undo-top"]:disabled{display:none}
+  .fm-top .fm-search-open{display:inline-flex}
+  .fm-tidy-btn{position:relative;padding:0;width:40px;justify-content:center;background:none!important;border-color:transparent!important;box-shadow:none;color:var(--muted)}
+  .fm-tidy-btn .fm-text{display:none}
+  .fm-tidy-btn em{position:absolute;top:4px;right:1px;min-width:16px;height:16px;padding:0 4px;font-size:10px}
+  .is-tidy .fm-top :is(.fm-search-open,.fm-tidy-btn){display:none}
+  .fm-top .fm-search{display:none}
+  .is-search .fm-top .fm-search{display:block;flex:1;max-width:none;margin:0 4px}
+  .is-search .fm-top :is(.fm-logo,.fm-brand,.fm-head-text,.fm-thumb,.fm-search-open,.fm-tidy-btn,[data-act="undo-top"],[data-act="settings"]){display:none}
+  .fm-app.is-search .fm-top .fm-head{flex:none}
+  .fm-top .fm-search input{height:40px;padding-right:38px;font-size:16px}
+  .fm-kbd{display:none!important}
+  .is-search .fm-search-clear{display:grid;width:32px;height:32px;right:4px;background:none}
+  .fm-busy span,.fm-loading:not(.warn) span{display:none}
+  .fm-busy,.fm-loading{padding:0 5px}
+  .fm-body{grid-template-columns:minmax(0,1fr)}
+  .fm-rail-col{display:none}
+  .fm-banner,.fm-pend-banner{padding:8px 12px}
+  .fm-filterbar{flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;padding:9px 12px 5px;scrollbar-width:none}
+  .fm-filterbar::-webkit-scrollbar{display:none}
+  .fm-bar-l,.fm-bar-r{flex:none;flex-wrap:nowrap}
+  .fm-bar-l:empty{display:none}
+  .fm-bar-r{margin-left:0}
+  .fm-bar-r .fm-btn,.fm-qchip,.fm-fchip,.fm-sel select,.fm-save-order{height:38px}
+  .fm-sel select{font-size:16px;font-weight:500}
+  .fm-selbar [data-act="invert"]{display:none!important}
+  .fm-touch{display:inline-flex}
+  .fm-seg{display:none}
+  .fm-scroll{padding:8px 12px 130px}
   .fm-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px}
   .fm-folders{grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px}
   .fm-ftile{padding:8px 4px 7px;gap:5px;border-radius:13px}
   .fm-ftile .fm-thumb{width:52px;height:52px;border-radius:13px}
   .fm-ftile .fm-thumb.fm-ini{font-size:20px}
   .fm-ftile-more{display:none}
-  .fm-more{width:36px;height:36px}
-  .fm-selbar{left:10px;right:10px;bottom:10px;transform:translateY(160%);max-width:none;flex-wrap:wrap;justify-content:center}
+  .fm-more{width:44px;height:44px}
+  .fm-app .fm-selbar [data-act="move"]{display:inline-flex!important;flex:1;justify-content:center}
+  .is-pending .fm-selbar [data-act="move"]{display:none!important}
+  .fm-selbar{left:10px;right:10px;bottom:10px;transform:translateY(160%);max-width:none;flex-wrap:wrap;gap:5px}
+  .fm-selbar .fm-btn{height:44px}
+  .fm-selbar .fm-btn:not([data-act="move"]) .fm-text{display:none}
+  .fm-selbar .fm-btn:not(.primary):not([data-act="unhide"]):not([data-act="pending-cancel"]){width:44px;padding:0;justify-content:center}
   .has-selection .fm-selbar{transform:none}
   .fm-app.is-reorder .fm-selbar{transform:translateY(160%);opacity:0;visibility:hidden}
-  .fm-selbar .fm-count{flex:1 1 100%;text-align:center;padding:2px 0 4px}
-  .fm-toast{bottom:150px}
+  .fm-selbar .fm-count{padding:0 4px}
+  .fm-selbar [data-act="unhide"]{order:9;flex:1 1 100%;height:36px;justify-content:center}
+  .fm-toast{bottom:84px;width:max-content}
+  .fm-modal-back:has(.fm-pick-modal){padding:0;place-items:end stretch}
+  .fm-modal.fm-pick-modal{width:100%;max-height:82vh;border-radius:18px 18px 0 0;border-width:1px 0 0}
+  .fm-pick-search input{height:44px;font-size:16px}
+  .fm-side-set{grid-template-columns:minmax(0,1fr)}
+  .fm-side-set aside{position:static;order:-1;justify-self:stretch}
+  .fm-sbp{height:150px}
 }
 @media (max-width:640px){
   .fm-set{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -2758,7 +2787,9 @@ function toastError(err) {
 
 // body 는 HTML 문자열. setup(modal, close) 에서 이벤트를 단다.
 // 열려 있는 동안 뒤 화면은 inert, Tab 은 창 안에서만 돌고, 닫으면 연 버튼으로 포커스를 돌려준다.
-function openModal(html, setup) {
+function openModal(html, setup, { tool = false } = {}) {
+  // 정리 도구는 정리 센터 오른쪽 칸에 그린다(tidy.js).
+  if (tool && ui.app && ui.view === VIEW_TIDY) return mountPane(html, setup);
   const opener = document.activeElement;
   const app = document.querySelector('.fm-root');
   const back = document.createElement('div');
@@ -3349,7 +3380,7 @@ const FAV_HOME_MAX = 12;
 const FAV_POLL_MS = 4000;
 const SHORTCUT_GUARD_XID = 'risu-folder-master-favorites-guard';
 const PLUGIN_NAME = 'risu_folder_master';
-const fav = { stars: [], pins: [], folder: favFolderNorm(null), sort: 'added', fold: false };
+const fav = { stars: [], pins: [], folder: favFolderNorm(null), sort: 'added' };
 let favQueue = Promise.resolve();
 let favPollTimer = null;
 let favPollIdle = false;
@@ -3603,10 +3634,11 @@ function favRailHtml(model, nav) {
 }
 
 function favHeadHtml() {
-  const n = favStarIds().length;
-  const sorts = FAV_SORTS.map(([k, t]) => `<button data-fav-sort="${k}" class="${fav.sort === k ? 'on' : ''}" aria-pressed="${fav.sort === k}">${t}</button>`).join('');
-  return `${backButton(favIconHtml())}<div class="fm-head-text" data-fav-menu><h2>즐겨찾는 봇</h2><p>${n}개 · 원래 폴더 위치는 그대로입니다</p></div>
-    <div class="fm-head-actions"><div class="fm-fav-sort" role="group" aria-label="정렬">${sorts}</div>${ui.reorder ? '' : `<button class="fm-btn" data-act="select-all">${icon('select')}<span class="fm-text">전체 선택</span></button>`}</div>`;
+  return titleHtml(favIconHtml(), '즐겨찾는 봇', `${favStarIds().length}개 · 원래 폴더 위치는 그대로`, 'data-fav-menu');
+}
+
+function favBar() {
+  return [sortSelect('data-fav-sort', FAV_SORTS, fav.sort), selectButtons() + displaySeg()];
 }
 
 // 켜기·끄기 스위치. 누르면 바로 바뀐다(확인창 없음).
@@ -3650,22 +3682,6 @@ function favFolderToggle() {
   return shortcutToggle(!fav.folder.on);
 }
 
-// 첫 화면 맨 위: 고정한 폴더 + 별표한 봇(최대 12개).
-function favHomeHtml(model) {
-  if (ui.reorder) return '';
-  const pins = favPinnedFolders(model);
-  const stars = favStarIds();
-  if (!pins.length && !stars.length) return '';
-  const more = `<button data-open="${VIEW_STARS}">모두 보기${stars.length > FAV_HOME_MAX ? ` ${stars.length}` : ''}</button>`;
-  let html = `<section class="fm-section fm-fav-home"><div class="fm-section-head" data-fav-menu title="오른쪽 클릭(길게 누르기): 그림·이름·사이드바 폴더"><span class="fm-fav-ic">${icon('star')}</span><h3>즐겨찾기</h3><span>${pins.length + stars.length}</span>
-    <button data-fav-fold aria-expanded="${!fav.fold}">${fav.fold ? '펼치기' : '접기'}</button>${more}</div>`;
-  if (!fav.fold) {
-    if (pins.length) html += `<div class="fm-folders">${pins.map(folderTileHtml).join('')}</div>`;
-    if (stars.length) html += gridHtml(stars.slice(0, FAV_HOME_MAX), VIEW_STARS, '', false);
-  }
-  return html + '</section>';
-}
-
 // 첫 화면 검색: 별표한 봇 중 맞는 것을 맨 위에.
 function favSearchHtml() {
   const hits = favStarIds().filter(matches);
@@ -3685,8 +3701,6 @@ const FAV_CSS = `
 .fm-fav-ic .fm-i{fill:currentColor}
 .fm-section-head .fm-fav-ic .fm-i{width:14px;height:14px}
 .fm-section-head button+button{margin-left:0}
-.fm-fav-home{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:18px}
-.fm-fav-home .fm-folders{margin-bottom:10px}
 .fm-fav-pin{position:absolute;top:6px;left:6px;width:18px;height:18px;border-radius:6px;display:grid;place-items:center;background:var(--gold-bg);color:var(--gold)}.fm-fav-pin .fm-i{width:11px;height:11px;fill:currentColor}
 .fm-fav-sort{display:inline-flex;padding:2px;gap:2px;border-radius:9px;background:var(--bg);border:1px solid var(--line)}
 .fm-fav-sort button{font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:7px;color:var(--muted);white-space:nowrap;transition:background-color .12s,color .12s}
@@ -4000,9 +4014,7 @@ async function recentSidebarSync() {
 function plusSidebarSettingsHtml(d) {
   const seg = (attr, items, cur) => `<div class="fm-fav-sort" role="group">${items.map(([v, t]) => `<button ${attr}="${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join('')}</div>`;
   const labels = labelStore.state.defs;
-  return `<span class="fm-label">사이드바 배열 · 꾸미기</span>
-     <div class="fm-set-grid-card">${icon('sidebar')}<div><b>RisuAI 사이드바 배열</b><small>현재: ${esc(gridLabel(ui.grid))}</small></div><button class="fm-btn" data-open-grid>배열 설정</button></div>
-     <span class="fm-label">사이드바 바로가기 폴더</span>
+  return `<span class="fm-label">사이드바 바로가기 폴더</span>
      <p class="fm-note">RisuAI 사이드바 맨 위에 봇의 바로가기 폴더를 둡니다. 봇은 복사되지 않고 원래 폴더에도 그대로 있습니다. 이 폴더들은 폴더 마스터에서만 고칩니다.</p>
      <div class="fm-set-row"><div><b>즐겨찾기 폴더</b><small>즐겨찾는 봇을 사이드바 맨 위에</small></div>${favSwitchHtml(d.fav, 'data-sw="fav"', '사이드바 즐겨찾기 폴더 켜기/끄기')}</div>
      <div class="fm-set-row">${shortcutIconButton('recent')}<div><b>최근 대화 폴더</b><small>최근에 연 봇 순서대로 자동으로 채웁니다. 리스를 열 때나 봇을 바꿀 때 RisuAI가 데이터 권한을 다시 물을 수 있습니다(3일마다). 왼쪽 그림을 누르면 아이콘을 바꿉니다.</small></div>${favSwitchHtml(d.recent, 'data-sw="recent"', '최근 대화 폴더 켜기/끄기')}</div>
@@ -4032,12 +4044,6 @@ function plusSidebarSettingsBind(modal, d) {
       if (await shortcutIconPick(kind)) { const t = document.createElement('template'); t.innerHTML = shortcutIconButton(kind); b.replaceChildren(...t.content.firstElementChild.childNodes); lazyAvatars(b); }
     };
   });
-  const openGridBtn = modal.querySelector('[data-open-grid]');
-  if (openGridBtn) openGridBtn.onclick = async () => {
-    await openSidebarDialog();
-    const sm = openGridBtn.closest('.fm-set-grid-card')?.querySelector('small');
-    if (sm) sm.textContent = `현재: ${gridLabel(ui.grid)}`;
-  };
   lazyAvatars(modal);
   sync();
 }
@@ -4173,8 +4179,6 @@ function labelRailHtml(nav) {
     ? `<span class="fm-dot-strip" aria-hidden="true">${defs.slice(0, 4).map((d) => `<i style="background:${labelHex(d)}"></i>`).join('')}</span>`
     : '';
   let html = `<div class="fm-rail-label fm-lbl-head"><button class="fm-rail-fold${fold ? ' folded' : ''}" ${toggle}>${icon('down')}<span>내 라벨</span>${dotStrip}${fold ? `<i>${defs.length}</i>` : ''}</button><button class="fm-rail-add" data-act="label-new" title="새 라벨" aria-label="새 라벨">${icon('plus')}</button></div>`
-    // 휴대폰은 칸 제목이 안 보이므로 접기 칩을 따로 둔다.
-    + `<button class="fm-nav fm-mob fm-lbl-chip${fold ? ' folded' : ''}" ${toggle}><span class="fm-thumb plain">${icon('tag')}</span><span class="fm-nav-name">라벨</span><span class="fm-nav-count">${fold ? '펼치기' : '접기'}</span></button>`
     + rows.join('');
   if (!fold) html += `<div class="fm-rail-label"><span>자동</span></div>`;
   if (shown(VIEW_LABEL + LABEL_NEW)) html += nav(`data-view="${VIEW_LABEL}${LABEL_NEW}"`, '<span class="fm-thumb plain fm-lbl-dot">🆕</span>', '새로 받음', fresh, ui.view === VIEW_LABEL + LABEL_NEW ? ' on' : '');
@@ -4185,12 +4189,13 @@ function labelHeadHtml() {
   const lid = ui.view.slice(VIEW_LABEL.length);
   const d = lid === LABEL_NEW ? { name: '새로 받음', emoji: '🆕', color: 'default' } : labelDef(lid);
   const n = labelBotIds(lid).length;
-  const sorts = [['recent', '최근 대화순'], ['order', '목록 순']].map(([k, t]) => `<button data-label-sort="${k}" class="${labelUi.sort === k ? 'on' : ''}" aria-pressed="${labelUi.sort === k}">${t}</button>`).join('');
-  const sub = lid === LABEL_NEW ? `${n}개 · 받은 지 7일 안 됐고 아직 대화하지 않은 봇(이 기기 기준)` : `${n}개 · 여러 폴더에 걸쳐 있어도 모아 봅니다`;
-  return `${backButton(labelDot(d))}<div class="fm-head-text" ${lid === LABEL_NEW ? '' : `data-label="${esc(lid)}"`}><h2>${esc(labelText(d))}</h2><p>${esc(sub)}</p></div>
-    <div class="fm-head-actions"><div class="fm-fav-sort" role="group" aria-label="정렬">${sorts}</div>
-    ${lid === LABEL_NEW ? '' : `<button class="fm-btn" data-act="label-edit">${icon('edit')}<span class="fm-text">라벨 편집</span></button>`}
-    <button class="fm-btn" data-act="select-all">${icon('select')}<span class="fm-text">전체 선택</span></button></div>`;
+  const sub = lid === LABEL_NEW ? `${n}개 · 받은 지 7일 안 됐고 아직 대화하지 않은 봇` : `${n}개 · 여러 폴더의 봇을 모아 봅니다`;
+  return titleHtml(labelDot(d), labelText(d), sub, lid === LABEL_NEW ? '' : `data-label="${esc(lid)}"`);
+}
+
+function labelBar() {
+  const edit = ui.view === VIEW_LABEL + LABEL_NEW ? '' : barBtn('label-edit', 'edit', '라벨 편집');
+  return [sortSelect('data-label-sort', [['recent', '최근 대화순'], ['order', '목록 순']], labelUi.sort), selectButtons() + edit + displaySeg()];
 }
 
 function labelViewHtml() {
@@ -4356,6 +4361,204 @@ async function labelSettingsSave(d) {
   if (d.finish !== o.finish) await labelChange({ t: 'opt', key: 'finish', value: d.finish });
 }
 
+// ── src/ui/tidy.js ──
+// 정리 센터: 흩어져 있던 정리 도구를 한 화면에 모은다. 왼쪽은 할 일 목록, 오른쪽은 고른 도구.
+// 도구들은 openModal(…, { tool: true }) 로 그리고, 정리 센터가 열려 있으면 떠 있는 창 대신 오른쪽 칸에 들어간다.
+// 도구 안에서 여는 이름 묻기·확인은 그대로 창으로 뜬다.
+
+const VIEW_TIDY = '__tidy__';
+const tidy = { task: '', open: false, run: 0, close: null, mounted: false, busy: false, counts: {} };
+
+const TIDY_TASKS = [
+  ['한 번에', [
+    ['reorg', 'sparkle', 'AI 재정리', '봇 소개를 읽고 폴더를 다시 짭니다', () => openReorg()],
+  ]],
+  ['확인할 것', [
+    ['wizard', 'wand', '폴더 밖 봇 넣기', '이름·제작자·태그로 폴더를 제안합니다', () => openWizard()],
+    ['archive', 'box', '오래 쉰 봇 보관', '보관함 폴더로 옮길 봇을 고릅니다', () => openArchive()],
+    ['dups', 'copy', '중복 봇', '이름이 같거나 비슷한 봇을 비교합니다', () => openDuplicates()],
+    ['check', 'scan', '빈 자리·겹침', '지워진 봇의 자리와 겹친 자리를 지웁니다', () => runCheck()],
+    ['icons', 'image', '그림 없는 폴더', '어울리는 템플릿을 한 번에 넣습니다', () => openBatchIcons()],
+  ]],
+  ['기록', [
+    ['snapshots', 'history', '배치 기록', '예전 배치로 되돌립니다', () => openSnapshots()],
+    ['stats', 'chart', '통계', '폴더별로 쓰는 봇을 봅니다', () => openStats()],
+  ]],
+];
+// 화면을 바꾸지 않고 바로 실행하는 것.
+const TIDY_MORE = [
+  ['reorder', 'move', '순서 편집'],
+  ['sort-folders', 'sort', '폴더 정렬'],
+  ['palette', 'command', '명령 창'],
+  ['reload', 'refresh', '새로 불러오기'],
+];
+
+function tidyFind(key) {
+  for (const [, list] of TIDY_TASKS) for (const t of list) if (t[0] === key) return t;
+  return null;
+}
+
+// 할 일 개수. 봇이 많으면 중복 찾기가 무거울 수 있어 화면을 그린 뒤에 한 번만 센다.
+function tidyCount() {
+  if (!ui.app) return;
+  const { folders, root } = currentModel();
+  const ids = orderBotIds(ui.order);
+  const a = plusStore.state.archive;
+  tidy.counts = {
+    wizard: root.length,
+    archive: archiveList(a.days).filter((x) => !favIsStar(x.id)).length,
+    dups: findDuplicates(ids, roster.chars, plusStore.state.dupIgnore).length,
+    check: (ids.length - new Set(ids).size) + ids.filter((id) => roster.missing.has(id)).length,
+    icons: folders.filter((f) => !f.imgFile).length,
+    snapshots: snaps.list.length,
+  };
+  tidyPaintCounts();
+}
+const tidyCountSoon = debounce(tidyCount, 250);
+
+function tidyPaintCounts() {
+  if (!ui.app) return;
+  const c = tidy.counts;
+  const archive = plusStore.state.archive.on && c.archive >= ARCHIVE_MIN;
+  const n = ['wizard', 'dups', 'check', 'icons'].filter((k) => c[k] > 0).length + (archive ? 1 : 0);
+  const badge = ui.app.querySelector('[data-tidy-badge]');
+  if (badge) { badge.textContent = n || ''; badge.hidden = !n; badge.parentElement.title = n ? `확인할 것 ${n}가지` : '정리 센터'; }
+  ui.app.querySelectorAll('.fm-tasks [data-n]').forEach((el) => {
+    const v = c[el.dataset.n];
+    el.textContent = v === undefined ? '' : v ? String(v) : '없음';
+    el.classList.toggle('zero', !v);
+  });
+}
+
+function renderTidy() {
+  const box = ui.app.querySelector('.fm-tasks');
+  const row = ([key, i, name, desc]) => {
+    const on = tidy.task === key;
+    const count = key === 'reorg' || key === 'stats' ? '' : `<em data-n="${key}"></em>`;
+    return `<button class="fm-task${on ? ' on' : ''}" data-task="${key}"${on ? ' aria-current="true"' : ''}>${icon(i)}<span><b>${name}</b><small>${desc}</small></span>${count}</button>`;
+  };
+  rerender(box, TIDY_TASKS.map(([title, list]) => `<h6>${title}</h6>${list.map(row).join('')}`).join('')
+    + `<h6>바로 실행</h6><div class="fm-task-more">${TIDY_MORE.map(([a, i, t]) => `<button class="fm-btn" data-act="${a}">${icon(i)}${t}</button>`).join('')}</div>`);
+  ui.app.classList.toggle('is-task', tidy.open);
+  tidyPaintCounts();
+}
+
+// 정리 센터로 간다. 지금 옮길 수 없으면 false.
+function tidyGo(key) {
+  if (tidy.busy) return false;
+  if (ui.reorder) { toast('순서 편집을 저장하거나 취소한 뒤 열 수 있습니다'); return false; }
+  tidy.run++; // 닫히는 도구가 스스로 다시 열리지 않게
+  tidyClosePane();
+  ui.pending = null;
+  ui.selected.clear();
+  resetSearch();
+  ui.view = VIEW_TIDY;
+  tidy.task = key;
+  tidy.open = !!key;
+  render();
+  return true;
+}
+
+// 위쪽 「정리 센터」 버튼. 넓은 화면은 마지막에 보던 도구를 바로 열고, 휴대폰은 목록부터 보인다.
+function openTidy() {
+  if (isNarrow()) { tidyGo(''); return; }
+  (tidyFind(tidy.task) || TIDY_TASKS[0][1][0])[4]();
+}
+
+// 도구 함수를 감싼다. 어디서 부르든 정리 센터의 그 도구로 열고, 적용이 끝나면 최신 상태로 다시 그린다.
+function tidyTool(key, fn) {
+  return async function run(...args) {
+    if (!ui.app || !tidyGo(key)) return;
+    const id = ++tidy.run;
+    tidy.mounted = false;
+    let failed = false;
+    try { await fn(...args); } catch (err) { failed = true; toastError(err); }
+    // 그 사이 다른 도구를 열었거나 화면을 떠났으면 손대지 않는다.
+    if (id !== tidy.run || !ui.app || ui.view !== VIEW_TIDY) return;
+    if (tidy.mounted && !failed) { run(); return; }
+    const t = tidyFind(key);
+    ui.app.querySelector('.fm-pane').innerHTML = `<div class="fm-modal fm-inline"><h3>${icon(t[1])} ${t[2]}</h3><div class="fm-empty">${failed ? '열지 못했습니다' : key === 'icons' ? '모든 폴더에 그림이 있습니다' : '지금은 할 것이 없습니다'}</div></div>`;
+  };
+}
+
+// openModal 과 같은 약속(setup(modal, close) · fm-close · Promise)으로 오른쪽 칸에 그린다.
+function mountPane(html, setup) {
+  tidy.close?.(null);
+  const modal = document.createElement('div');
+  modal.className = 'fm-modal fm-inline';
+  modal.setAttribute('role', 'region');
+  modal.innerHTML = html;
+  const title = modal.querySelector('h3');
+  title?.removeAttribute('id'); // 위에 뜨는 창의 제목 id 와 겹치지 않게
+  if (title) modal.setAttribute('aria-label', title.textContent.trim());
+  ui.app.querySelector('.fm-pane').replaceChildren(modal);
+  tidy.mounted = true;
+  return new Promise((resolve) => {
+    let closed = false;
+    const close = (value) => {
+      if (closed) return;
+      closed = true;
+      if (tidy.close === close) tidy.close = null;
+      modal.inert = true; // 다음 내용이 그려질 때까지 보이기만 한다
+      modal.dispatchEvent(new CustomEvent('fm-close', { detail: value }));
+      resolve(value);
+    };
+    tidy.close = close;
+    setup(modal, close);
+  });
+}
+
+function tidyClosePane() {
+  tidy.close?.(null);
+  ui.app?.querySelector('.fm-pane')?.replaceChildren();
+}
+
+// 그림을 받는 중처럼 끊으면 안 되는 동안 다른 곳으로 못 가게 한다.
+function tidyLock(on) {
+  tidy.busy = on;
+  ui.app?.querySelectorAll('.fm-top,.fm-tasks').forEach((el) => { el.inert = on; });
+}
+
+const TIDY_CSS = `
+.fm-tidy{display:none;min-height:0;min-width:0}
+.is-tidy .fm-rail-col,.is-tidy .fm-main{display:none}
+.is-tidy .fm-body{grid-template-columns:minmax(0,1fr)}
+.is-tidy .fm-tidy{display:grid;grid-template-columns:286px minmax(0,1fr)}
+.fm-tasks{min-height:0;overflow:auto;padding:8px 10px 16px;background:var(--panel);border-right:1px solid var(--line);overscroll-behavior:contain}
+.fm-tasks h6{padding:12px 10px 5px;font-size:11.5px;font-weight:650;color:var(--muted)}
+.fm-task{width:100%;display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:11px;text-align:left;color:var(--text-2);transition:background-color .12s}
+.fm-task:hover{background:var(--surface)}
+.fm-task.on{background:var(--surface-2);color:var(--text)}
+.fm-task .fm-i{color:var(--muted)}.fm-task.on .fm-i{color:var(--accent-2)}
+.fm-task span{flex:1;min-width:0}
+.fm-task b{display:block;font-size:13.5px;font-weight:650;color:var(--text)}
+.fm-task small{display:block;font-size:11.5px;color:var(--muted);line-height:1.4}
+.fm-task em{font-style:normal;font-size:13.5px;font-weight:700;color:var(--text)}
+.fm-task em.zero{font-size:11.5px;font-weight:600;color:var(--ok)}
+.fm-task-more{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:2px 4px}
+.fm-task-more .fm-btn{padding:0 9px}
+.fm-pane{min-width:0;min-height:0;background:var(--bg)}
+.fm-modal.fm-inline{width:auto;height:100%;max-height:none;display:flex;flex-direction:column;overflow:auto;padding:18px 22px 0;border:0;border-radius:0;background:var(--bg);box-shadow:none;overscroll-behavior:contain}
+.fm-inline>*{flex:none}
+.fm-inline>h3{font-size:18px}
+.fm-inline .fm-desc{max-width:680px}
+.fm-inline .fm-arch-list,.fm-inline .fm-stat-rows{max-height:none;overflow:visible}
+.fm-inline>.fm-modal-actions{position:sticky;bottom:0;z-index:2;margin:auto -22px 0;padding:12px 22px;background:var(--panel);border-top:1px solid var(--line)}
+.fm-inline>.fm-modal-actions [data-x]{display:none}
+.fm-inline>:nth-last-child(2){margin-bottom:18px}
+.fm-inline>.fm-modal-actions:not(:has(button:not([data-x]))){display:none}
+@media (max-width:760px){
+  .is-tidy .fm-tidy{grid-template-columns:minmax(0,1fr)}
+  .fm-tasks{border-right:0;background:var(--bg);padding:4px 10px 20px}
+  .is-task .fm-tasks,.is-tidy:not(.is-task) .fm-pane{display:none}
+  .fm-task{padding:12px 11px}
+  .fm-task-more .fm-btn{height:44px}
+  .fm-modal.fm-inline{padding:14px 14px 0}
+  .fm-inline>.fm-modal-actions{margin:auto -14px 0;padding:10px 14px;flex-wrap:wrap}
+  .fm-inline>.fm-modal-actions .fm-btn{height:44px;padding:0 13px}
+}
+`;
+
 // ── src/ui/tools.js ──
 // 1.0.7 도구 창: 배치 기록, 중복 봇, 정리 마법사, 보관함 제안, 폴더 그림 한 번에, 통계, 명령 창(Ctrl+K).
 // 모두 기존 저장 경로(save → saver.commit)로 쓰므로 되돌리기·다른 곳 변경 확인이 그대로 적용된다.
@@ -4377,10 +4580,10 @@ function unreadNote(ids, what) {
   return n ? `<p class="fm-note warn">아직 정보를 읽지 않은 봇 ${n}개는 ${esc(what)}에서 빠져 있습니다. <button class="fm-link" data-read-all>모두 읽기</button></p>` : '';
 }
 
-// 「모두 읽기」를 누르면 창을 닫고 모두 읽은 뒤 같은 도구를 다시 연다.
-function bindReadAll(modal, close, reopen) {
+// 「모두 읽기」를 누르면 모두 읽은 뒤 같은 도구를 다시 그린다.
+function bindReadAll(modal, reopen) {
   const b = modal.querySelector('[data-read-all]');
-  if (b) b.onclick = async () => { close(null); if (await readAllWithProgress()) reopen(); };
+  if (b) b.onclick = async () => { if (await readAllWithProgress() && modal.isConnected) reopen(); };
 }
 
 function miniBot(id) {
@@ -4447,7 +4650,7 @@ function snapSummary(order) {
   return `폴더 ${folders.length}개 · 봇 ${new Set(orderBotIds(order)).size}개`;
 }
 
-async function openSnapshots() {
+const openSnapshots = tidyTool('snapshots', async () => {
   try { ui.order = await readOrder(); } catch (err) { toastError(err); return; }
   const kindName = { auto: '', external: '⚠️ ', manual: '📌 ' };
   const rows = () => snaps.list.map((e, i) => {
@@ -4479,19 +4682,19 @@ async function openSnapshots() {
         if (e.target.closest('[data-snap-pin]')) close({ pin: true });
       });
     },
+    { tool: true },
   );
   if (!act) return;
   if (act.pin) {
     const name = await askText('지금 배치 저장', { placeholder: '예: 정리 끝난 판', confirm: '저장', desc: `손으로 저장한 기록은 자동 기록이 밀려나도 지워지지 않습니다(최대 ${SNAP_PIN_MAX}개).` });
     if (name) { snapPush('manual', name, ui.order); toast('지금 배치를 저장했습니다'); }
-    openSnapshots();
-    return;
+    return openSnapshots();
   }
   const entry = snaps.list.find((x) => x.id === (act.go || act.view));
   if (!entry) return;
-  if (act.view) { await previewSnapshot(entry); return; }
+  if (act.view) return previewSnapshot(entry);
   await restoreSnapshot(entry);
-}
+});
 
 async function previewSnapshot(entry) {
   const folders = entry.order.filter(isFolder);
@@ -4509,7 +4712,7 @@ async function previewSnapshot(entry) {
     },
   );
   if (go) await restoreSnapshot(entry);
-  else openSnapshots();
+  else return openSnapshots();
 }
 
 async function restoreSnapshot(entry) {
@@ -4554,7 +4757,7 @@ async function archiveMove(ids, label) {
 
 // ── ② 중복 봇 ──
 
-async function openDuplicates() {
+const openDuplicates = tidyTool('dups', async () => {
   const ids = orderBotIds(ui.order);
   const groups = findDuplicates(ids, roster.chars, plusStore.state.dupIgnore);
   // 정리할 봇(토글 켬). 처음엔 묶음마다 가장 최근에 대화한 봇 하나만 빼고 모두 켠다.
@@ -4619,9 +4822,10 @@ async function openDuplicates() {
       modal.querySelector('[data-x]').onclick = () => close({ done: true });
       modal.querySelector('[data-dup-archive]').onclick = () => close({ archive: picked() });
       modal.querySelector('[data-dup-clean]').onclick = () => close({ clean: picked() });
-      bindReadAll(modal, close, openDuplicates);
+      bindReadAll(modal, openDuplicates);
       sync();
     },
+    { tool: true },
   );
   if (ignored.size) await plusStore.change({ k: 'dupIgnore', add: [...ignored] }).catch(() => {});
   if (!act) return;
@@ -4635,11 +4839,11 @@ async function openDuplicates() {
       closeManager();
     } catch (err) { toastError(err); }
   }
-}
+});
 
 // ── ④ 정리 마법사 ──
 
-async function openWizard(mode = 'name') {
+const openWizard = tidyTool('wizard', async (mode = 'name') => {
   const model = currentModel();
   const groups = suggestGroups(model.root, roster.chars, model.folders, mode);
   const on = new Set(groups.filter((g) => g.ids.length >= 2 || g.folderId).map((g) => g.key));
@@ -4661,7 +4865,7 @@ async function openWizard(mode = 'name') {
   };
   const modes = [['name', '이름'], ['creator', '제작자'], ['tag', '태그']];
   const act = await openModal(
-    `<h3 id="fm-dialog-title">${icon('wand')} 정리 마법사</h3>
+    `<h3 id="fm-dialog-title">${icon('wand')} 폴더 밖 봇 넣기</h3>
      <p class="fm-desc">폴더 밖 봇 ${model.root.length}개를 묶어 폴더를 제안합니다. 체크한 제안만 적용하고, 적용한 뒤에도 「되돌리기」로 한 번에 돌아올 수 있습니다.</p>
      <div class="fm-wz-modes"><span>묶는 기준</span><div class="fm-fav-sort" role="group">${modes.map(([k, t]) => `<button data-wz-mode="${k}" class="${mode === k ? 'on' : ''}" aria-pressed="${mode === k}">${t}</button>`).join('')}</div></div>
      ${unreadNote(model.root, '제안')}
@@ -4685,16 +4889,17 @@ async function openWizard(mode = 'name') {
       modal.querySelectorAll('[data-wz-mode]').forEach((b) => { b.onclick = () => close({ mode: b.dataset.wzMode }); });
       modal.querySelector('[data-x]').onclick = () => close(null);
       modal.querySelector('[data-ok]').onclick = () => close({ apply: true });
-      bindReadAll(modal, close, () => openWizard(mode));
+      bindReadAll(modal, () => openWizard(mode));
       sync();
     },
+    { tool: true },
   );
   if (!act) return;
-  if (act.mode) { if (act.mode !== mode) openWizard(act.mode); else openWizard(mode); return; }
+  if (act.mode) return openWizard(act.mode);
   const picked = groups.filter((g) => on.has(g.key));
   const fresh = picked.filter((g) => !g.folderId).length;
   let skipped = 0;
-  await save(`정리 마법사: ${fresh ? `새 폴더 ${fresh}개 · ` : ''}봇 ${picked.reduce((n, g) => n + g.ids.length, 0)}개`, (o) => {
+  await save(`폴더 밖 봇 넣기: ${fresh ? `새 폴더 ${fresh}개 · ` : ''}봇 ${picked.reduce((n, g) => n + g.ids.length, 0)}개`, (o) => {
     let out = o;
     skipped = 0;
     const loose = new Set(out.filter((x) => typeof x === 'string'));
@@ -4711,7 +4916,7 @@ async function openWizard(mode = 'name') {
     return out;
   });
   if (skipped) toast(`그 사이 지워진 폴더 ${skipped}개에 넣을 제안은 건너뛰었습니다`, { error: true, ms: 5000 });
-}
+});
 
 // ── ⑤ 보관함 제안 ──
 
@@ -4729,17 +4934,7 @@ function archiveList(days, folderId) {
   return list;
 }
 
-// 첫 화면 띠. 즐겨찾기 봇은 세지 않는다.
-function archiveBannerHtml() {
-  const a = plusStore.state.archive;
-  if (!a.on || ui.reorder || Date.now() < a.snooze) return '';
-  const n = archiveList(a.days).filter((x) => !favIsStar(x.id)).length;
-  if (n < ARCHIVE_MIN) return '';
-  return `<div class="fm-arch-banner"><span class="fm-arch-ic">${icon('box')}</span><div><b>${a.days}일 넘게 쉬었거나 다 본 봇 ${n}개</b><small>보관함 폴더로 옮기면 사이드바가 짧아집니다. 채팅은 그대로 남습니다.</small></div>
-    <button class="fm-link" data-act="archive">골라서 옮기기</button><button class="fm-arch-later" data-act="archive-snooze">나중에</button></div>`;
-}
-
-async function openArchive(opts = {}) {
+const openArchive = tidyTool('archive', async (opts = {}) => {
   let days = plusStore.state.archive.days;
   const folderId = opts.folder || '';
   let picked = null;
@@ -4781,20 +4976,15 @@ async function openArchive(opts = {}) {
       modal.querySelectorAll('[data-days]').forEach((b) => { b.onclick = () => { days = +b.dataset.days; picked = null; draw(); }; });
       modal.querySelector('[data-x]').onclick = () => close(null);
       modal.querySelector('[data-ok]').onclick = () => close([...picked]);
-      bindReadAll(modal, close, () => openArchive(opts));
+      bindReadAll(modal, () => openArchive(opts));
       draw();
     },
+    { tool: true },
   );
   // 기준 일수는 실제로 옮겼을 때만 기억한다(둘러보다 취소하면 그대로).
   if (act && act.length && days !== plusStore.state.archive.days) plusStore.change({ k: 'archive', set: { days } }).catch(() => {});
   if (act && act.length) await archiveMove(act, `보관함으로 ${act.length}개`);
-}
-
-async function archiveSnooze() {
-  await plusStore.change({ k: 'archive', set: { snooze: Date.now() + 7 * DAY_MS } }).catch(() => {});
-  renderMain(true);
-  toast('7일 동안 보관함 제안을 띄우지 않습니다. 설정에서 끌 수도 있습니다');
-}
+});
 
 // ── ⑥ 폴더 그림 한 번에 ──
 
@@ -4802,9 +4992,9 @@ function templateRank(name) {
   return TEMPLATES.map((t, i) => [t, templateScore(t, name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
 }
 
-async function openBatchIcons() {
+const openBatchIcons = tidyTool('icons', async () => {
   const folders = currentModel().folders.filter((f) => !f.imgFile);
-  if (!folders.length) { toast('모든 폴더에 그림이 있습니다'); return; }
+  if (!folders.length) return;
   const pick = new Map();
   const on = new Set();
   const alts = new Map();
@@ -4855,6 +5045,7 @@ async function openBatchIcons() {
       modal.querySelector('[data-ok]').onclick = async () => {
         if (busy) return;
         busy = true;
+        tidyLock(true);
         sync();
         const prog = modal.querySelector('[data-progress]');
         prog.hidden = false;
@@ -4876,10 +5067,11 @@ async function openBatchIcons() {
           toastError(err);
           if (done.size) close(done);
           else { busy = false; prog.hidden = true; sync(); }
-        }
+        } finally { tidyLock(false); }
       };
       sync();
     },
+    { tool: true },
   );
   if (!act || !act.size) return;
   let kept = 0;
@@ -4896,11 +5088,11 @@ async function openBatchIcons() {
     return out;
   });
   if (kept) toast(`그 사이 그림이 생긴 폴더 ${kept}개는 그대로 두었습니다`, { ms: 5000 });
-}
+});
 
 // ── ⑨ 통계 ──
 
-async function openStats() {
+const openStats = tidyTool('stats', async () => {
   const s = folderStats(ui.order, roster.chars);
   const max = Math.max(1, ...s.rows.map((r) => r.total), s.root.total);
   const bar = (key, name, color, r) => `<button class="fm-stat-row" data-stat="${esc(key)}" title="안 쓴 봇 보기"><span class="fm-stat-n"><i class="fm-dot" style="--c:${color}"></i>${esc(name)}</span>
@@ -4918,18 +5110,20 @@ async function openStats() {
       modal.classList.add('fm-big');
       modal.querySelector('[data-x]').onclick = () => close(null);
       modal.querySelectorAll('[data-stat]').forEach((b) => { b.onclick = () => close(b.dataset.stat); });
-      bindReadAll(modal, close, openStats);
+      bindReadAll(modal, openStats);
     },
+    { tool: true },
   );
-  if (act) openArchive({ folder: act });
-}
+  if (act) return openArchive({ folder: act });
+});
 
 // ── ⑦ 명령 창 ──
 
 const PALETTE_CMDS = [
   ['create-folder', 'plus', '새 폴더'],
-  ['reorg', 'sparkle', '폴더 재정리 (AI)'],
-  ['wizard', 'wand', '정리 마법사'],
+  ['reorg', 'sparkle', 'AI 재정리'],
+  ['tidy', 'select', '정리 센터'],
+  ['wizard', 'wand', '폴더 밖 봇 넣기 (정리 마법사)'],
   ['dups', 'copy', '중복 봇 찾기'],
   ['archive', 'box', '보관함으로 옮기기'],
   ['snapshots', 'history', '배치 기록'],
@@ -5037,9 +5231,7 @@ async function openPalette() {
     const id = run.bot;
     if (run.act === 'locate') locateBot(id);
     else if (run.act === 'move') {
-      const target = await pickFolder('봇 옮기기', { mode: 'move', ids: [id] });
-      if (target === '__new__') { ui.selected = new Set([id]); newFolderFromSelection(); }
-      else if (target) save(`${botName(id) || '봇'} → ${folderById(target)?.name || '폴더'}`, (o) => moveBotsToFolder(o, [id], target));
+      await pickAndMove([id]);
     } else if (run.act === 'star') favToggleStar(id);
     else if (run.act === 'label') openLabelPicker([id]);
     else if (run.act === 'open') { const f = currentModel().folders.find((x) => x.data.includes(id)); if (f) openView(f.id); }
@@ -5165,8 +5357,6 @@ const PLUS_CSS = `
 .fm-arch-banner b{font-size:12.5px;color:var(--text)}
 .fm-arch-banner small{font-size:11.5px;color:var(--muted)}
 .fm-arch-banner .fm-link{text-decoration:none;white-space:nowrap}
-.fm-arch-later{color:var(--muted);font-size:12px;white-space:nowrap;padding:4px 6px;border-radius:7px}
-.fm-arch-later:hover{background:var(--surface);color:var(--text)}
 .fm-arch-ic{color:var(--warn);display:grid}.fm-arch-ic .fm-i{width:17px;height:17px}
 .fm-arch-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;max-height:min(52vh,460px);overflow:auto;padding:2px}
 .fm-arch-row{display:flex;align-items:center;gap:9px;height:48px;padding:0 10px;border-radius:11px;background:var(--surface);border:1px solid var(--line);text-align:left}
@@ -5256,7 +5446,7 @@ const PLUS_CSS = `
 // 설정 창의 보관함 칸.
 function archiveSettingsHtml(d) {
   return `<span class="fm-label">보관함 제안</span>
-     <div class="fm-set-row"><div><b>오래된 봇 보관함 제안</b><small>첫 화면 위에 한 줄 띠로 알려 주기만 합니다. 자동으로 옮기지 않습니다.</small></div>${favSwitchHtml(d.archOn, 'data-arch-on', '보관함 제안 켜기/끄기')}</div>
+     <div class="fm-set-row"><div><b>오래된 봇 보관함 제안</b><small>정리 센터 숫자로 알려 주기만 합니다. 자동으로 옮기지 않습니다.</small></div>${favSwitchHtml(d.archOn, 'data-arch-on', '보관함 제안 켜기/끄기')}</div>
      <div class="fm-set-row fm-sub-row" data-arch-only><div><b>기준</b><small>이 기간 넘게 대화하지 않은 봇</small></div><div class="fm-fav-sort" role="group">${[30, 60, 90].map((n) => `<button data-arch-days="${n}">${n}일</button>`).join('')}</div></div>`;
 }
 
@@ -5275,7 +5465,7 @@ function archiveSettingsBind(modal, d) {
 
 async function archiveSettingsSave(d) {
   const a = plusStore.state.archive;
-  if (d.archOn !== a.on || d.archDays !== a.days) await plusStore.change({ k: 'archive', set: { on: d.archOn, days: d.archDays, snooze: d.archOn && !a.on ? 0 : a.snooze } });
+  if (d.archOn !== a.on || d.archDays !== a.days) await plusStore.change({ k: 'archive', set: { on: d.archOn, days: d.archDays } });
 }
 
 // ── src/ui/reorg.js ──
@@ -5577,7 +5767,7 @@ function reorgMini(id) {
   return miniBot(id).replace('class="fm-minibot"', `class="fm-minibot" title="${esc(reorgBotTitle(id))}"`);
 }
 
-async function openReorg({ folderId = null } = {}) {
+const openReorg = tidyTool('reorg', async ({ folderId = null } = {}) => {
   await reorgLoad();
   if (rz.last) rz.last.unseen = false;
   const st = {
@@ -5676,7 +5866,7 @@ async function openReorg({ folderId = null } = {}) {
   if (srcFolder()) scopes.push(['folder', `「${srcFolder().name || '폴더'}」 나누기`]);
 
   const act = await openModal(
-    `<h3 id="fm-dialog-title">${icon('sparkle')} 폴더 재정리</h3>
+    `<h3 id="fm-dialog-title">${icon('sparkle')} AI 재정리</h3>
      <p class="fm-desc">AI가 봇 소개를 읽고 시리즈·원작·형식·배경 장르를 붙입니다. 그 분류로 폴더를 새로 만들거나 기존 폴더를 바꿉니다. 적용 전 바뀌는 내용을 보여 주고, 적용한 뒤에는 「되돌리기」나 「배치 기록」으로 돌아갈 수 있습니다.</p>
      <div class="fm-rz-line"><span>범위</span>${seg('rz-scope', scopes, st.scope)}</div>
      <div class="fm-rz-sec"><h4>1. 봇 분석</h4><div data-rz-an></div><p class="fm-rz-priv">분석하면 봇 이름·제작자·태그와 소개·설명 앞부분이 지금 RisuAI에 설정된 모델 API로 보내집니다. 분류 결과는 이 기기에만 저장합니다.</p></div>
@@ -5745,6 +5935,7 @@ async function openReorg({ folderId = null } = {}) {
       modal.querySelector('[data-ok]').onclick = () => close({ apply: true });
       sync();
     },
+    { tool: true },
   );
   if (!act?.apply) return;
   const picked = st.picked ? new Set(st.picked) : null;
@@ -5760,7 +5951,7 @@ async function openReorg({ folderId = null } = {}) {
     return res.order;
   });
   if (skipped) toast(`그 사이 지워진 폴더 ${skipped}개에 넣을 묶음은 건너뛰었습니다`, { error: true, ms: 5000 });
-}
+});
 
 const REORG_CSS = `
 /* 폴더 재정리 */
@@ -5912,7 +6103,7 @@ async function updPillClick(ev) {
 
 // ── src/ui/manage.js ──
 // 검색은 현재 불러온 메타데이터만 사용한다. 저장 조건에는 봇 목록을 복제하지 않는다.
-const manage = { smart: [], fields: {}, target: '', folded: false, filter: '' };
+const manage = { smart: [], fields: {}, filter: '' };
 let locations = new Map();
 function indexLocations(model) {
   locations = new Map();
@@ -5947,6 +6138,7 @@ function matches(id) {
 }
 function setQuery(value) {
   ui.cancelSearch?.();
+  if (ui.view === VIEW_TIDY) ui.view = VIEW_ALL;
   const input = ui.app.querySelector('.fm-top input');
   input.value = value;
   ui.query = value.trim().toLowerCase();
@@ -5960,15 +6152,6 @@ function smartRail() {
         `<button class="fm-nav" data-smart="${i}" title="${esc(s.query)}">${icon('sparkle')}<span class="fm-nav-name">${esc(s.name)}</span></button>`,
     )
     .join('');
-}
-function manageBar() {
-  if (ui.reorder) return '';
-  const terms = termsOf(ui.query);
-  return `<div class="fm-manage">
-    ${terms.map((t, i) => `<button class="fm-fchip on" data-term="${i}">${esc(t)} ×</button>`).join('')}
-    <button data-act="smart">${icon('sparkle')} 스마트 폴더</button>
-    <button data-act="split">${icon('sidebar')} ${manage.target ? '분할 닫기' : '분할 보기'}</button>
-    <button data-act="invert">선택 반전</button></div>`;
 }
 async function smartDialog() {
   const scope = ui.view;
@@ -6033,102 +6216,21 @@ function useSmart(i) {
   if (ui.view !== s.scope) return toast('저장한 위치가 사라졌습니다');
   setQuery(s.query);
 }
-function destRow(id) {
-  return `<div class="fm-dest-row" data-id="${esc(id)}">${avatarHtml(roster.chars.get(id), id)}<span>${esc(botName(id) || '불러오는 중…')}</span></div>`;
-}
-function splitPanel() {
-  const f = folderById(manage.target);
-  if (!f || ui.reorder) return '';
-  const existing = new Set(f.data);
-  const incoming = [...ui.selected].filter((id) => !existing.has(id));
-  const list = (ids) => ids.map(destRow).join('');
-  return `<aside class="fm-dest"><button class="fm-btn" data-act="destination">${icon('folder')}${esc(f.name)} ▾</button>
-    <p>현재 ${f.data.length}개 → ${f.data.length + incoming.length}개</p>
-    <button class="fm-btn primary" data-act="send" ${incoming.length ? '' : 'disabled'}>이동 미리보기</button>
-    <h4>이동 예정 · ${incoming.length}</h4>${list(incoming)}<h4>기존 봇</h4>${list(f.data)}</aside>`;
-}
-async function chooseDestination() {
-  const id = await pickFolder('오른쪽에 열 폴더', { mode: 'go' });
-  if (id) {
-    manage.target = id;
-    render(true);
-  }
-}
-function moveState(ids, target) {
-  const model = currentModel();
-  const visible = new Set(ui.visible);
+// 옮기면 봇이 하나도 남지 않는 폴더. RisuAI는 빈 폴더를 지운다.
+function emptiedBy(ids, target) {
   const set = new Set(ids);
-  const empty = model.folders.filter(
-    (f) => f.id !== target && f.data.length && f.data.every((id) => set.has(id)),
-  );
-  return { empty, visible };
+  return currentModel().folders.filter((f) => f.id !== target && f.data.length && f.data.every((id) => set.has(id)));
 }
-function moveDetail(ids, target) {
-  const { empty, visible } = moveState(ids, target);
-  return `<div class="fm-detail">${ids.map((id) => `<div>${esc(botName(id) || id)} · ${esc(locations.get(id) ?? '폴더 밖')} ${visible.has(id) ? '' : '<strong class="fm-warn">숨김</strong>'}</div>`).join('')}</div>
-    ${empty.length ? `<label class="fm-warn"><input type="checkbox" data-empty-ok ${manage.fields.autoEmpty ? 'checked' : ''}> 빈 폴더 자동 정리 허용 · ${empty.map((f) => esc(f.name)).join(', ')}</label>` : ''}`;
-}
-function allowEmpty(modal) {
-  const check = modal.querySelector('[data-empty-ok]');
-  if (!check || check.checked) return true;
-  check.focus();
-  toast('빈 폴더는 유지할 수 없습니다. 정리를 허용하거나 이동을 취소하세요');
-  return false;
-}
-async function reviewedMove(target, ids = [...ui.selected], single = false) {
-  const dest = target === ROOT ? { data: currentModel().root, name: '폴더 밖' } : folderById(target);
-  if (!dest) return;
-  const existing = new Set(dest.data);
-  const moving = ids.filter((id) => !existing.has(id));
-  if (!moving.length) return toast('이미 같은 위치입니다');
-  const expect = JSON.stringify(ui.order);
-  const ok = await openModal(
-    `<h3>이동 미리보기</h3><p>${esc(dest.name)} · ${dest.data.length}개 → ${dest.data.length + moving.length}개</p>${moveDetail(moving, target)}
-    <div class="fm-modal-actions"><button class="fm-btn" data-x>취소</button><button class="fm-btn primary" data-apply>${moving.length}개 이동</button></div>`,
-    (m, close) => {
-      m.querySelector('[data-x]').onclick = () => close(false);
-      m.querySelector('[data-apply]').onclick = () => allowEmpty(m) && close(true);
-    },
-  );
-  if (
-    ok &&
-    (await save(
-      `${moving.length}개 → ${dest.name}`,
-      (o) => (target === ROOT ? moveBotsToRoot(o, moving) : moveBotsToFolder(o, moving, target)),
-      { expect },
-    )) &&
-    !single
-  )
-    clearSelection();
-}
-async function selectionSheet() {
-  const actions = [
-    ['show-selection', '선택만 보기'],
-    ['unhide', '숨긴 선택 해제'],
-    ['move', '폴더로 옮기기'],
-    ['to-root', '폴더 밖으로'],
-    ['new-folder', '새 폴더'],
-    ['tag-selected', '라벨'],
-    ['fav-selected', '즐겨찾기'],
-    ['clear', '선택 해제'],
-  ];
-  const a = await openModal(
-    `<h3>선택 작업 · ${ui.selected.size}개</h3><div class="fm-sheet">${actions.map(([k, t]) => `<button class="fm-btn" data-choice="${k}">${t}</button>`).join('')}</div>`,
-    (m, close) => {
-      m.onclick = (e) => {
-        if (e.target.dataset.choice) close(e.target.dataset.choice);
-      };
-    },
-  );
-  if (a) ACTIONS[a]();
+async function okToEmpty(ids, target) {
+  const empty = emptiedBy(ids, target);
+  if (!empty.length || manage.fields.autoEmpty) return true;
+  const names = empty.slice(0, 5).map((f) => `「${f.name || '이름 없음'}」`).join(', ') + (empty.length > 5 ? ` 외 ${empty.length - 5}개` : '');
+  return askConfirm('폴더가 비게 됩니다', `${names}에 남는 봇이 없습니다. RisuAI는 빈 폴더를 지우므로 폴더도 함께 사라집니다. 되돌리기로 돌아올 수 있습니다.`, { confirm: '옮기기' });
 }
 function filterRail() {
-  for (const b of ui.app.querySelectorAll('.fm-rail [data-folder]')) {
-    b.hidden =
-      !ui.reorder &&
-      !matchMedia('(max-width:760px)').matches &&
-      (manage.folded || !b.textContent.toLowerCase().includes(manage.filter.toLowerCase()));
-  }
+  const q = manage.filter.trim().toLowerCase();
+  for (const b of ui.app.querySelectorAll('.fm-rail [data-folder]'))
+    b.hidden = !ui.reorder && !!q && !b.querySelector('.fm-nav-name').textContent.toLowerCase().includes(q);
 }
 function updateHidden() {
   const seen = new Set(ui.visible);
@@ -6139,50 +6241,10 @@ function updateHidden() {
 }
 const MANAGE_CSS = `
 .fm-manage{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.fm-manage button,.fm-find-folder,.fm-condition{border:1px solid var(--line-2);background:var(--surface);color:var(--text-2);font-size:12px;padding:6px 9px;border-radius:9px;display:inline-flex;gap:5px;align-items:center;max-width:100%;overflow-wrap:anywhere}
-.fm-manage button:hover,.fm-manage button.on{color:var(--accent-2);background:var(--accent-bg)}
-.fm-filterbar{max-height:22vh;overflow:auto}
-.fm-find-folder,.fm-condition{margin:6px 0;min-width:0;flex:none}
-.fm-condition{width:100%;font-size:15px;padding:12px}
-.fm-split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
-.fm-dest{position:sticky;top:0;align-self:start;background:var(--panel);padding:14px;border:1px solid var(--line);border-radius:13px;max-height:50vh;overflow:auto}
-.fm-dest-row{display:flex;align-items:center;gap:10px;padding:8px;background:var(--surface);margin-top:5px;border-radius:10px;overflow-wrap:anywhere}
-.fm-dest-row .fm-av{width:32px;height:32px;flex:none}
-.fm-dest h4{margin:15px 0 8px;color:var(--accent-2)}
-.fm-dest p{margin:10px 0}
-.fm-app.has-selection .fm-scroll{padding-bottom:155px}
-body:has(.has-selection) .fm-toast{top:10px;bottom:auto;pointer-events:none}
-body:has(.has-selection) .fm-toast button{pointer-events:auto}
-.fm-dest .fm-btn{max-width:100%;overflow:hidden}
-.fm-detail{max-height:18vh;overflow:auto;overflow-wrap:anywhere}
-.fm-sheet{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.fm-sheet .fm-btn{height:44px}
-.fm-selbar{flex-wrap:wrap;justify-content:center;width:max-content}
-.fm-selbar .fm-sheet-open{display:none}
-@media(max-width:760px){
-.fm-rail .fm-find-folder{display:none}
-.fm-selbar{width:auto}
-.fm-split{display:flex;flex-direction:column-reverse}
-.fm-dest{position:static;max-height:30vh}
-.fm-selbar .fm-norm:not(.fm-sheet-open){display:none}
-.fm-selbar .fm-sheet-open{display:inline-flex}
-.fm-modal-back:has(.fm-sheet){align-items:flex-end;padding:0}
-.fm-modal:has(.fm-sheet){width:100%;border-radius:16px 16px 0 0}
-}
+.fm-manage button,.fm-condition{border:1px solid var(--line-2);background:var(--surface);color:var(--text-2);font-size:12px;padding:6px 9px;border-radius:9px;display:inline-flex;gap:5px;align-items:center;max-width:100%;overflow-wrap:anywhere}
+.fm-manage button:hover{color:var(--accent-2);background:var(--accent-bg)}
+.fm-condition{width:100%;margin:6px 0;font-size:15px;padding:12px}
 `;
-function confirmNewMove(ids, name) {
-  const { empty, visible } = moveState(ids, null);
-  if (!empty.length && ids.every((id) => visible.has(id))) return true;
-  const detail = moveDetail(ids, null);
-  return openModal(
-    `<h3>새 폴더 · ${esc(name)}</h3>${detail}
-    <div class="fm-modal-actions"><button class="fm-btn" data-x>취소</button><button class="fm-btn primary" data-apply>만들기</button></div>`,
-    (m, close) => {
-      m.querySelector('[data-x]').onclick = () => close(false);
-      m.querySelector('[data-apply]').onclick = () => allowEmpty(m) && close(true);
-    },
-  );
-}
 
 // ── src/ui/app.js ──
 // 관리 화면. 상태(ui) → render() 로 다시 그리고, 이벤트는 루트에 한 번만 단다.
@@ -6191,7 +6253,7 @@ const ROOT = '__root__';
 const VIEW_ALL = '__all__';
 const VIEW_STARS = '__favorites__';
 const PREFS_KEY = 'risuFolderMaster.ui';
-const HOME_ROOT_MAX = 8; // 첫 화면에 보이는 폴더 밖 봇 수
+const LAST_DEST_MAX = 2; // 레일에 「방금 옮긴 폴더」로 남길 수
 
 const ui = {
   chars: roster.chars,
@@ -6203,6 +6265,7 @@ const ui = {
   folderLabel: '',
   selected: new Set(),
   anchor: null,
+  lastDest: [],
   visible: [],
   reorder: null,
   grid: normalizeGrid(null),
@@ -6356,30 +6419,71 @@ function cmdSearchHtml() {
 
 // ── 그리기 ──
 
+function isNarrow() {
+  return matchMedia('(max-width:760px)').matches;
+}
+
+// 첫 화면은 폴더 타일이 목록을 겸하므로 왼쪽 목록을 따로 두지 않는다.
+function railHidden() {
+  return ui.view === VIEW_TIDY || (ui.view === VIEW_ALL && !ui.query && !ui.reorder);
+}
+
+// 봇을 고르면 왼쪽 목록이 「옮길 곳」으로 바뀐다. 새 폴더에 넣을 봇을 고르는 중에는 폴더를 옮겨 다녀야 하므로 그대로 둔다.
+function railMoves() {
+  return ui.selected.size > 0 && !ui.pending && !ui.reorder && !railHidden();
+}
+
 function renderRail() {
+  const col = ui.app.querySelector('.fm-rail-col');
+  const rail = col.querySelector('.fm-rail');
+  const moving = railMoves();
+  ui.app.classList.toggle('no-rail', railHidden());
+  ui.app.classList.toggle('is-moving', moving);
+  const hd = col.querySelector('.fm-rail-hd');
+  hd.hidden = !moving;
+  if (railHidden()) { rail.innerHTML = ''; return; }
+  hd.innerHTML = moving ? `<b>${ui.selected.size}개를 옮길 폴더 누르기</b><small>바로 옮겨지고, 되돌릴 수 있습니다</small>` : '';
+  rerender(rail, moving ? railMoveHtml() : railNavHtml());
+  filterRail();
+}
+
+function railNavHtml() {
   const { folders, root } = currentModel();
   const nav = (attrs, thumb, name, count, extra = '') =>
     `<button class="fm-nav${extra}" ${attrs}>${thumb}<span class="fm-nav-name">${esc(name)}</span><span class="fm-nav-count">${count}</span>${icon('grip', 'fm-grip')}</button>`;
-  const rows = [
-    `<button class="fm-nav fm-mob" data-act="folder-list"><span class="fm-thumb plain">${icon('search')}</span><span class="fm-nav-name">폴더 목록</span></button>`,
-    nav(`data-view="${VIEW_ALL}"`, `<span class="fm-thumb plain">${icon('layers')}</span>`, '모든 폴더', folders.reduce((n, f) => n + f.data.length, 0) + root.length, ui.view === VIEW_ALL ? ' on' : ''),
+  return [
+    ui.reorder ? nav(`data-view="${VIEW_ALL}"`, `<span class="fm-thumb plain">${icon('layers')}</span>`, '모든 폴더', folders.length, ui.view === VIEW_ALL ? ' on' : '') : '',
     nav(`data-view="${ROOT}" data-drop="${ROOT}"`, `<span class="fm-thumb plain">${icon('inbox')}</span>`, '폴더 밖', root.length, ui.view === ROOT ? ' on' : ''),
     favRailHtml({ folders, root }, nav),
     labelRailHtml(nav),
     smartRail(),
-    ui.reorder ? '' : `<input class="fm-find-folder" placeholder="폴더 찾기" aria-label="폴더 찾기" value="${esc(manage.filter)}">`,
-    `<div class="fm-rail-label"><button data-act="fold-rail">${manage.folded?"▸":"▾"} 폴더 ${folders.length}</button>${ui.reorder || folders.length < 2 ? '' : `<button class="fm-rail-add" data-act="sort-folders" title="폴더 정렬" aria-label="폴더 정렬">${icon('sort')}</button>`}</div>`,
+    `<div class="fm-rail-label"><span>폴더 ${folders.length}</span>${ui.reorder || folders.length < 2 ? '' : `<button class="fm-rail-add" data-act="sort-folders" title="폴더 정렬" aria-label="폴더 정렬">${icon('sort')}</button>`}</div>`,
     ...folders.map((f) =>
       nav(`data-view="${esc(f.id)}" data-folder="${esc(f.id)}" data-drop="${esc(f.id)}"`, folderThumb(f, 'rail'), f.name || '이름 없음', f.data.length,
         (ui.view === f.id ? ' on' : '') + (f.data.length ? '' : ' empty'))),
-  ];
-  ui.app.querySelector('.fm-rail').innerHTML = rows.join('');
-  filterRail();
+  ].join('');
 }
 
-// 폴더 안 화면의 폴더 아이콘 = 모든 폴더로 돌아가기.
-function backButton(thumb) {
-  return `<button class="fm-back" data-act="back" title="모든 폴더로" aria-label="모든 폴더로 돌아가기">${thumb}<span class="fm-back-arrow">${icon('back')}</span></button>`;
+function railMoveHtml() {
+  const { folders, root } = currentModel();
+  const ids = [...ui.selected];
+  const row = (key, thumb, name, list, find = true) => {
+    const have = new Set(list);
+    const add = ids.filter((id) => !have.has(id)).length;
+    return `<button class="fm-nav fm-to" data-to="${esc(key)}" data-drop="${esc(key)}"${find ? ` data-folder="${esc(key)}"` : ''}${add ? '' : ' disabled'} aria-label="${esc(add ? `${name}에 ${add}개 옮기기` : `${name}, 지금 여기`)}">${thumb}<span class="fm-nav-name">${esc(name)}</span><span class="fm-nav-count">${add ? `${list.length}<u> → ${list.length + add}</u>` : '지금 여기'}</span></button>`;
+  };
+  const folderRow = (f, find) => row(f.id, folderThumb(f, 'rail'), f.name || '이름 없음', f.data, find);
+  const last = ui.lastDest.map(folderById).filter(Boolean);
+  return `<button class="fm-nav" data-act="new-folder"><span class="fm-thumb plain">${icon('plus')}</span><span class="fm-nav-name">새 폴더에 넣기</span></button>`
+    + row(ROOT, `<span class="fm-thumb plain">${icon('out')}</span>`, '폴더 밖으로 꺼내기', root, false)
+    + (last.length ? `<div class="fm-rail-label"><span>방금 옮긴 폴더</span></div>${last.map((f) => folderRow(f, false)).join('')}` : '')
+    + `<div class="fm-rail-label"><span>폴더 ${folders.length}</span></div>`
+    + folders.map((f) => folderRow(f, true)).join('');
+}
+
+// 위쪽 줄의 제목: 뒤로 + 그림 + 이름 + 한 줄 설명.
+function titleHtml(thumb, name, sub, attrs = '') {
+  return `<button class="fm-btn ghost fm-icon fm-back" data-act="back" title="모든 폴더로" aria-label="모든 폴더로 돌아가기">${icon('back')}</button>${thumb}<div class="fm-head-text" ${attrs}><h2>${esc(name)}</h2><p>${esc(sub)}</p></div>`;
 }
 
 // 폴더 내부 · 폴더 밖 뷰의 정렬 및 라벨 필터 적용.
@@ -6398,11 +6502,51 @@ function applyFolderFilterSort(ids) {
   return out;
 }
 
-function filterBarHtml(model) {
-  if (ui.reorder || ui.query) return '';
+const barBtn = (act, i, text, cls = '') => `<button class="fm-btn${cls}" data-act="${act}">${icon(i)}<span class="fm-text">${text}</span></button>`;
+
+function sortSelect(attr, options, value) {
+  return `<label class="fm-sel"><span class="fm-sr">정렬</span><select ${attr} aria-label="정렬">${options.map(([k, t]) => `<option value="${k}"${k === value ? ' selected' : ''}>${t}</option>`).join('')}</select>${icon('down')}</label>`;
+}
+
+function displaySeg() {
+  return `<div class="fm-seg" role="group" aria-label="봇 보기">${[['tiles', '작은 타일'], ['list', '목록']].map(([k, t]) => `<button data-display="${k}" class="${ui.display === k ? 'on' : ''}" title="${t}" aria-label="${t}" aria-pressed="${ui.display === k}">${icon(k)}</button>`).join('')}</div>`;
+}
+
+// 제목 아래 한 줄: 왼쪽은 거르기, 오른쪽은 동작.
+function barHtml(model) {
+  if (ui.reorder || ui.view === VIEW_TIDY) return '';
+  const [left, right] = ui.query ? searchBar() : ui.view === VIEW_ALL ? homeBar(model) : ui.view === VIEW_STARS ? favBar() : isLabelView(ui.view) ? labelBar() : folderBar(model);
+  return `<div class="fm-bar-l">${left}</div><div class="fm-bar-r">${right}</div>`;
+}
+
+function selectButtons() {
+  return `${ui.selected.size ? barBtn('invert', 'refresh', '선택 반전', ' fm-touch') : ''}${barBtn('select-all', 'select', '전체 선택')}`;
+}
+
+function homeBar(model) {
+  const chip = (attrs, lead, name, n) => `<button class="fm-qchip" ${attrs}>${lead}<span>${esc(name)}</span>${n === null ? '' : `<b>${n}</b>`}</button>`;
+  const dot = (hex) => `<i style="--lc:${hex}"></i>`;
+  const fresh = labelBotIds(LABEL_NEW).length;
+  const left = [
+    chip(`data-view="${ROOT}" data-drop="${ROOT}"`, icon('inbox'), '폴더 밖', model.root.length),
+    chip(`data-view="${VIEW_STARS}" data-fav-menu`, icon('star'), '즐겨찾기', favStarIds().length),
+    ...labelStore.state.defs.map((d) => [d, labelBotIds(d.id).length]).filter(([, n]) => n).map(([d, n]) => chip(`data-view="${VIEW_LABEL}${esc(d.id)}" data-label="${esc(d.id)}"`, dot(labelHex(d)), d.name, n)),
+    fresh ? chip(`data-view="${VIEW_LABEL}${LABEL_NEW}"`, dot('#7b879e'), '새로 받음', fresh) : '',
+    ...manage.smart.map((x, i) => chip(`data-smart="${i}" title="${esc(x.query)}"`, icon('sparkle'), x.name, null)),
+  ].join('');
+  const right = `${barBtn('smart', 'sparkle', '스마트 폴더')}${barBtn('reorder', 'move', '순서 편집', ' fm-touch')}${model.folders.length > 1 ? barBtn('sort-folders', 'sort', '폴더 정렬') : ''}`;
+  return [left, right];
+}
+
+function searchBar() {
+  const left = termsOf(ui.query).map((t, i) => `<button class="fm-fchip on" data-term="${i}" title="이 조건 빼기">${esc(t)} ×</button>`).join('');
+  return [left, `${ui.view === VIEW_ALL ? '' : barBtn('search-all', 'layers', '모든 폴더에서 찾기')}${barBtn('smart', 'sparkle', '스마트 폴더로 저장')}${selectButtons()}`];
+}
+
+function folderBar(model) {
   const inRoot = ui.view === ROOT;
   const folder = !inRoot ? model.folders.find((x) => x.id === ui.view) : null;
-  if (!inRoot && !folder) return '';
+  if (!inRoot && !folder) return ['', ''];
   const rawIds = inRoot ? model.root : folder.data;
   const labelCounts = new Map();
   let newCount = 0;
@@ -6411,21 +6555,20 @@ function filterBarHtml(model) {
     if (labelIsNew(id)) newCount++;
   }
   const usedLabels = labelStore.state.defs.filter((d) => labelCounts.has(d.id));
-
   if (ui.folderLabel && ui.folderLabel !== LABEL_NEW && !labelCounts.has(ui.folderLabel)) ui.folderLabel = '';
   if (ui.folderLabel === LABEL_NEW && !newCount) ui.folderLabel = '';
-  if (rawIds.length < 2 && !usedLabels.length && !newCount) return '';
-  const sorts = [['default', '사이드바 순'], ['recent', '최근 대화순'], ['name', '이름순']]
-    .map(([k, t]) => `<button data-fsort="${k}" class="${ui.folderSort === k ? 'on' : ''}" aria-pressed="${ui.folderSort === k}">${t}</button>`).join('');
   const chips = (usedLabels.length || newCount)
-    ? `<span class="fm-divider"></span><button class="fm-fchip${!ui.folderLabel ? ' on' : ''}" data-flab="">전체 ${rawIds.length}</button>`
+    ? `<button class="fm-fchip${!ui.folderLabel ? ' on' : ''}" data-flab="">전체 ${rawIds.length}</button>`
       + usedLabels.map((d) => `<button class="fm-fchip${ui.folderLabel === d.id ? ' on' : ''}" data-flab="${esc(d.id)}"><i style="--lc:${labelHex(d)}"></i>${esc(d.name)} ${labelCounts.get(d.id)}</button>`).join('')
       + (newCount ? `<button class="fm-fchip${ui.folderLabel === LABEL_NEW ? ' on' : ''}" data-flab="${LABEL_NEW}"><i style="--lc:#7b879e"></i>새로 받음 ${newCount}</button>` : '')
     : '';
   const saveBtn = ui.folderSort !== 'default' && !ui.folderLabel && rawIds.length > 1
     ? `<button class="fm-save-order" data-act="save-folder-sort" title="지금 보이는 정렬 순서를 RisuAI 사이드바에 저장">이 순서로 저장</button>`
     : '';
-  return `<div class="fm-fav-sort" role="group" aria-label="정렬">${sorts}</div>${chips}${saveBtn}`;
+  const sort = rawIds.length > 1 ? sortSelect('data-fsort', [['default', '사이드바 순'], ['recent', '최근 대화순'], ['name', '이름순']], ui.folderSort) : '';
+  // 꾸미기 도구(이름·색·그림·순서·삭제)는 「폴더 편집」 하나로 묶는다. 넓은 화면은 작은 메뉴, 휴대폰은 큰 글자 창.
+  const edit = inRoot ? '' : `<button class="fm-btn" data-act="folder-more" aria-haspopup="menu">${icon('edit')}<span class="fm-text">폴더 편집</span></button>`;
+  return [`${sort}${chips}${saveBtn}`, `${selectButtons()}${barBtn('reorder', 'move', '순서 편집', ' fm-touch')}${edit}${displaySeg()}`];
 }
 
 async function saveFolderSort() {
@@ -6452,62 +6595,57 @@ async function saveFolderSort() {
 }
 
 function headHtml(model) {
+  if (ui.view === VIEW_TIDY) return titleHtml('', '정리 센터', isNarrow() && tidy.open ? tidyFind(tidy.task)[2] : '바꾼 것은 모두 되돌릴 수 있습니다');
   if (ui.query) {
-    const scopeName = ui.view === VIEW_ALL ? '전체' : ui.view === ROOT ? '폴더 밖' : ui.view === VIEW_STARS ? '즐겨찾기'
+    const scopeName = ui.view === VIEW_ALL ? '모든 폴더' : ui.view === ROOT ? '폴더 밖' : ui.view === VIEW_STARS ? '즐겨찾기'
       : isLabelView(ui.view) ? (labelDef(ui.view.slice(VIEW_LABEL.length))?.name || '라벨') : (folderById(ui.view)?.name || '이 폴더');
-    return `<span class="fm-thumb plain">${icon('search')}</span><div class="fm-head-text"><h2>"${esc(ui.query)}" 검색</h2><p>${esc(scopeName)}에서 봇·폴더·라벨·명령을 찾고 있습니다</p></div>
-      <div class="fm-head-actions"><button class="fm-btn" data-act="select-all">${icon('select')}<span class="fm-text">검색 결과 전체</span></button><button class="fm-btn" data-act="clear-search">${icon('close')}<span class="fm-text">검색 지우기</span></button></div>`;
+    return titleHtml('', `"${ui.query}" 검색`, `${scopeName}에서 찾는 중`);
   }
   if (ui.view === VIEW_STARS) return favHeadHtml();
   if (isLabelView(ui.view)) return labelHeadHtml();
-
-  const all = model.folders.reduce((n, f) => n + f.data.length, 0) + model.root.length;
-  const selectAll = `<button class="fm-btn" data-act="select-all">${icon('select')}<span class="fm-text">전체 선택</span></button>`;
   if (ui.view === VIEW_ALL) {
-    return `<span class="fm-thumb plain">${icon('layers')}</span><div class="fm-head-text"><h2>모든 폴더</h2><p>폴더 ${model.folders.length}개 · 봇 ${all}개</p></div>
-      <div class="fm-head-actions">${ui.reorder ? '' : `${model.folders.length > 1 ? `<button class="fm-btn" data-act="sort-folders">${icon('sort')}<span class="fm-text">폴더 정렬</span></button>` : ''}<button class="fm-btn primary" data-act="create-folder">${icon('plus')}<span class="fm-text">새 폴더</span></button>`}</div>`;
+    const all = model.folders.reduce((n, f) => n + f.data.length, 0) + model.root.length;
+    return `<div class="fm-head-text"><h2>모든 폴더</h2><p>폴더 ${model.folders.length} · 봇 ${all}</p></div>`;
   }
-  if (ui.view === ROOT) {
-    return `${backButton(`<span class="fm-thumb plain">${icon('inbox')}</span>`)}<div class="fm-head-text"><h2>폴더 밖 봇</h2><p>${model.root.length}개 · 사이드바에서 폴더 아래에 놓입니다</p></div>
-      <div class="fm-head-actions">${ui.reorder ? '' : selectAll}</div>`;
-  }
+  if (ui.view === ROOT) return titleHtml(`<span class="fm-thumb plain">${icon('inbox')}</span>`, '폴더 밖 봇', `${model.root.length}개`);
   const f = model.folders.find((x) => x.id === ui.view);
   const gone = f.data.filter((id) => roster.missing.has(id)).length;
-  // 꾸미기 도구(이름·색·그림·순서·삭제)는 「폴더 편집」 하나로 묶는다. 넓은 화면은 작은 메뉴, 휴대폰은 큰 글자 창.
-  const tools = ui.reorder ? '' : `${selectAll}
-    <button class="fm-btn" data-act="locate-folder" title="사이드바에서 찾기">${icon('locate')}<span class="fm-text">사이드바에서 찾기</span></button>
-    <button class="fm-btn" data-act="folder-more" aria-haspopup="menu">${icon('edit')}<span class="fm-text">폴더 편집</span></button>`;
   const lastAt = f.data.reduce((m, id) => Math.max(m, roster.chars.get(id)?.last || 0), 0);
-  const lastText = lastAt ? ` · 최근 대화 ${timeAgo(lastAt).short}` : '';
-  return `${backButton(folderThumb(f))}<div class="fm-head-text"><h2>${esc(f.name || '이름 없음')}</h2><p>봇 ${f.data.length - gone}개${gone ? ` · 지워진 자리 ${gone}` : ''}${esc(lastText)}</p></div>
-    <div class="fm-head-actions">${tools}</div>`;
+  return titleHtml(folderThumb(f), f.name || '이름 없음', `봇 ${f.data.length - gone}개${gone ? ` · 지워진 자리 ${gone}` : ''}${lastAt ? ` · 최근 대화 ${timeAgo(lastAt).short}` : ''}`);
+}
+
+// 보고 있던 폴더·라벨이 없어졌으면 첫 화면으로 돌린다.
+function fixView() {
+  if ([VIEW_ALL, VIEW_TIDY, ROOT, VIEW_STARS].includes(ui.view)) return;
+  const label = isLabelView(ui.view) && (ui.view === VIEW_LABEL + LABEL_NEW || !!labelDef(ui.view.slice(VIEW_LABEL.length)));
+  if (!label && !folderById(ui.view)) ui.view = VIEW_ALL;
 }
 
 function renderMain(keepScroll) {
   const model = currentModel();
   indexLocations(model);
   activeTerms = compileSearch(ui.query);
-  const labelOk = isLabelView(ui.view) && (ui.view === VIEW_LABEL + LABEL_NEW || !!labelDef(ui.view.slice(VIEW_LABEL.length)));
-  if (ui.view !== VIEW_ALL && ui.view !== ROOT && ui.view !== VIEW_STARS && !labelOk && !model.folders.some((f) => f.id === ui.view)) ui.view = VIEW_ALL;
+  fixView();
   ui.visible = [];
-  const head = ui.app.querySelector('.fm-head');
-  head.innerHTML = headHtml(model);
-  head.classList.toggle('compact', ui.view === VIEW_ALL || ui.view === ROOT || !!ui.reorder);
-  head.classList.toggle('is-folder', !ui.query && ui.view !== VIEW_ALL && ui.view !== ROOT && ui.view !== VIEW_STARS && !isLabelView(ui.view));
-  const fbar = ui.app.querySelector('.fm-filterbar');
-  if (fbar) fbar.innerHTML = manageBar() + filterBarHtml(model);
+  const app = ui.app;
+  app.querySelector('.fm-head').innerHTML = headHtml(model);
+  app.classList.toggle('is-home', ui.view === VIEW_ALL && !ui.query);
+  app.classList.toggle('is-tidy', ui.view === VIEW_TIDY);
+  rerender(app.querySelector('.fm-filterbar'), barHtml(model));
+  if (ui.view === VIEW_TIDY) { renderTidy(); observeImages(); return; }
   let html = '';
   if (ui.view === VIEW_ALL && !ui.query) {
     html += cleanupBannerHtml();
-    html += archiveBannerHtml();
-    const tiles = model.folders.map(folderTileHtml).join('');
-    html += `<section class="fm-section"><div class="fm-section-head"><h3>폴더</h3><span>${model.folders.length}</span>${!ui.reorder && model.folders.some((f) => !f.imgFile) ? '<button data-act="icons">그림 한 번에</button>' : ''}</div>
-      <div class="fm-folders">${tiles || '<div class="fm-empty" style="grid-column:1/-1">폴더가 없습니다. 위의 "새 폴더"로 만드세요</div>'}</div></section>`;
-    html += favHomeHtml(model);
-    // 폴더 밖 봇은 몇 줄만 보여 주고 나머지는 「모두 보기」로. 순서 편집·새 폴더에 넣을 봇 고르기 중에는 끌고 고를 수 있게 전부 보인다.
-    const cut = !ui.reorder && !ui.pending && model.root.length > HOME_ROOT_MAX;
-    html += `<section class="fm-section"><div class="fm-section-head" data-drop="${ROOT}"><i class="fm-dot"></i><h3>폴더 밖 봇</h3><span>${model.root.length}</span>${!ui.reorder && model.root.length > 1 ? '<button data-act="wizard">정리 마법사</button>' : ''}${cut ? `<button class="fm-more-link" data-open="${ROOT}">${model.root.length}개 모두 보기 ›</button>` : ''}</div>
-      ${gridHtml(cut ? model.root.slice(0, HOME_ROOT_MAX) : model.root, ROOT, '모든 봇이 폴더에 들어 있습니다')}</section>`;
+    if (ui.reorder) {
+      // 순서 편집 중에는 폴더와 폴더 밖 봇을 한 화면에서 끌 수 있게 모두 보인다.
+      html += `<section class="fm-section"><div class="fm-folders">${model.folders.map(folderTileHtml).join('')}</div></section>
+        <section class="fm-section"><div class="fm-section-head" data-drop="${ROOT}"><i class="fm-dot"></i><h3>폴더 밖 봇</h3><span>${model.root.length}</span></div>${gridHtml(model.root, ROOT, '모든 봇이 폴더에 들어 있습니다')}</section>`;
+    } else {
+      const pins = favPinnedFolders(model);
+      const rest = model.folders.filter((f) => !favIsPin(f.id));
+      if (pins.length) html += `<section class="fm-section fm-pins"><div class="fm-section-head"><span class="fm-fav-ic">${icon('star')}</span><h3>고정한 폴더</h3></div><div class="fm-folders">${pins.map(folderTileHtml).join('')}</div></section>`;
+      html += `<section class="fm-section"><div class="fm-folders">${rest.map(folderTileHtml).join('')}<button class="fm-ftile fm-new" data-act="create-folder"><span class="fm-thumb">${icon('plus')}</span><span class="fm-ftile-text"><b>새 폴더</b><span class="fm-fcount">봇을 골라 넣기</span></span></button></div></section>`;
+    }
   } else if (ui.view === VIEW_ALL) {
     // 검색: 폴더 이름이 맞으면 폴더 타일, 봇 이름·라벨이 맞으면 폴더별로 봇을 보여 준다.
     html += cmdSearchHtml();
@@ -6552,8 +6690,7 @@ function renderMain(keepScroll) {
   // 지난 화면의 관찰 대상을 버린다(다시 그릴 때마다 쌓이지 않게).
   ui.observer?.disconnect();
   ui.cardObserver?.disconnect();
-  if (manage.target && !folderById(manage.target)) manage.target = '';
-  scroller.innerHTML = manage.target && !ui.reorder ? `<div class="fm-split"><div>${html}</div>${splitPanel()}</div>` : html;
+  scroller.innerHTML = html;
   updateHidden();
   scroller.scrollTop = keepScroll ? top : 0;
   if (focusId) scroller.querySelector(`.fm-card[data-id="${CSS.escape(focusId)}"]`)?.focus({ preventScroll: true });
@@ -6562,61 +6699,39 @@ function renderMain(keepScroll) {
 
 function renderChrome() {
   const app = ui.app;
-  const model = currentModel();
-  const totalBots = model.folders.reduce((n, f) => n + f.data.length, 0) + model.root.length;
-  const topSum = app.querySelector('[data-top-summary]');
-  if (topSum) topSum.textContent = `봇 ${totalBots} · 폴더 ${model.folders.length}`;
-  app.classList.toggle('has-selection', ui.selected.size > 0 || !!ui.pending);
+  app.classList.toggle('has-selection', ui.view !== VIEW_TIDY && (ui.selected.size > 0 || !!ui.pending));
   app.classList.toggle('is-pending', !!ui.pending);
-  const pendTitle = app.querySelector('[data-pend-title]');
-  if (pendTitle && ui.pending) pendTitle.textContent = `새 폴더 「${ui.pending}」에 넣을 봇을 고르세요`;
+  if (ui.pending) app.querySelector('[data-pend-title]').textContent = `새 폴더 「${ui.pending}」에 넣을 봇을 고르세요`;
   const pending = roster.pending();
   const chip = app.querySelector('.fm-loading');
   const stuck = roster.mode === 'unknown';
-  app.classList.toggle('is-loading', roster.mode === null || pending > 0 || stuck);
+  app.classList.toggle('is-loading', roster.mode === null || pending > 0 || stuck || (roster.mode === 'full' && roster.unknown() > 0));
   chip.classList.toggle('warn', stuck);
   chip.disabled = !stuck;
-  chip.textContent = stuck ? '봇 정보를 읽지 못했습니다 · 다시 시도' : pending ? `봇 정보 불러오는 중 · ${pending}` : '봇 정보 확인 중';
+  chip.innerHTML = `<span>${stuck ? '봇 정보를 읽지 못했습니다 · 다시 시도' : pending ? `봇 정보 불러오는 중 · ${pending}` : '봇 정보 확인 중'}</span>`;
   app.classList.toggle('is-reorder', !!ui.reorder);
   for (const v of ['tiles', 'list']) app.classList.toggle('view-' + v, ui.display === v);
-  app.querySelectorAll('[data-display]').forEach((b) => b.classList.toggle('on', b.dataset.display === ui.display));
+  app.querySelectorAll('[data-display]').forEach((b) => { const on = b.dataset.display === ui.display; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   const here = viewIds();
   const others = here ? [...ui.selected].filter((id) => !here.has(id)).length : 0;
   app.querySelector('.fm-count').textContent = ui.pending
     ? `"${ui.pending}"에 넣을 봇 ${ui.selected.size}개${others ? ` · 다른 곳 ${others}개` : ''}`
     : `${ui.selected.size}개 선택${others ? ` · 다른 곳 ${others}개` : ''}`;
   updateHidden();
-  app.querySelector('[data-act="pending-make"]').disabled = !ui.selected.size;
-  const pendTop = app.querySelector('[data-act="pending-make-top"]');
-  if (pendTop) pendTop.disabled = !ui.selected.size;
-  const inFolder = [...ui.selected].some((id) => model.folders.some((f) => f.data.includes(id)));
-  app.querySelector('[data-act="to-root"]').hidden = !inFolder;
-  app.querySelectorAll('[data-grid-label]').forEach((el) => { el.textContent = gridLabel(ui.grid); });
-  const sbBtn = app.querySelector('[data-act="sidebar"]');
-  if (sbBtn) sbBtn.classList.toggle('on', sidebarEnabled(ui.grid));
-  const sbSub = app.querySelector('[data-sb-sub]');
-  if (sbSub) {
-    const sc = shortcutCount();
-    sbSub.textContent = sc ? `바로가기 폴더 ${sc}개 켜짐` : '열 수 · 꾸미기';
-  }
+  app.querySelectorAll('[data-act="pending-make"],[data-act="pending-make-top"]').forEach((b) => { b.disabled = !ui.selected.size; });
   const last = saver.history[saver.history.length - 1];
-  const undo = app.querySelector('.fm-menu [data-act="undo"]');
-  if (undo) {
-    undo.disabled = !last || !!ui.reorder;
-    undo.querySelector('small').textContent = last ? last.label : '';
-  }
   const undoTop = app.querySelector('[data-act="undo-top"]');
-  if (undoTop) {
-    undoTop.hidden = !last || !!ui.reorder;
-    undoTop.title = last ? `되돌리기: ${last.label} (Ctrl+Z)` : '되돌리기';
-  }
-  const searchWrap = app.querySelector('.fm-top .fm-search');
-  if (searchWrap) searchWrap.classList.toggle('has-val', !!(searchWrap.querySelector('input')?.value));
-  for (const b of app.querySelectorAll('[data-lock]')) b.disabled = !!ui.reorder;
+  undoTop.title = last ? `되돌리기: ${last.label} (Ctrl+Z)` : '되돌릴 것이 없습니다';
+  app.querySelector('.fm-top .fm-search').classList.toggle('has-val', !!app.querySelector('.fm-top input').value);
+  for (const b of app.querySelectorAll('[data-lock]')) b.disabled = !!ui.reorder || (b === undoTop && !last);
+  app.querySelector('[data-act="tidy"]').classList.toggle('on', ui.view === VIEW_TIDY);
+  tidyCountSoon();
 }
 
 function render(keepScroll = false) {
   if (!ui.app) return;
+  fixView();
+  if (ui.view !== VIEW_TIDY && tidy.task && tidy.open) { tidyClosePane(); tidy.open = false; tidy.run++; }
   renderRail();
   renderMain(keepScroll);
   renderChrome();
@@ -6632,8 +6747,9 @@ function viewIds() {
 }
 
 function syncSelection() {
-  const dest = ui.app.querySelector('.fm-dest');
-  if (dest) { const top=dest.scrollTop; dest.outerHTML=splitPanel(); ui.app.querySelector('.fm-dest').scrollTop=top; observeImages(); }
+  renderRail();
+  rerender(ui.app.querySelector('.fm-filterbar'), barHtml(currentModel()));
+  observeImages();
   ui.app.querySelectorAll('.fm-card').forEach((c) => { const on = ui.selected.has(c.dataset.id); c.classList.toggle('sel', on); c.setAttribute('aria-checked', String(on)); });
   renderChrome();
 }
@@ -6669,7 +6785,7 @@ function observeImages() {
         if (ids.length) rosterWant(ids);
       }, { rootMargin: '200px' });
     }
-    ui.app.querySelectorAll('.fm-card:not([data-seen]),.fm-dest-row:not([data-seen])').forEach((el) => { el.dataset.seen = '1'; ui.cardObserver.observe(el); });
+    ui.app.querySelectorAll('.fm-card:not([data-seen])').forEach((el) => { el.dataset.seen = '1'; ui.cardObserver.observe(el); });
   }
 }
 
@@ -6681,9 +6797,6 @@ function onRosterUpdate(ids) {
   // 지워진 봇이 새로 드러나면 개수·타일도 바뀌므로 전체를 다시 그린다(드문 일).
   if (ids.length > 40 || roster.countsChanged) { roster.countsChanged = false; render(true); return; }
   for (const id of ids) {
-    for (const el of ui.app.querySelectorAll(`.fm-dest-row[data-id="${CSS.escape(id)}"]`)) {
-      el.innerHTML=avatarHtml(roster.chars.get(id),id)+`<span>${esc(botName(id)||'읽기 실패')}</span>`;
-    }
     for (const el of ui.app.querySelectorAll(`.fm-card[data-id="${CSS.escape(id)}"]`)) {
       const focused = el.contains(document.activeElement) ? (document.activeElement === el ? 'card' : document.activeElement.className) : null;
       const tpl = document.createElement('template');
@@ -6765,62 +6878,70 @@ function clearSelection() {
 
 // ── 동작 ──
 
-// 폴더 고르기 창. mode 'move' = 고른 봇을 옮길 곳, 'go' = 열어 볼 폴더.
-function pickFolder(title, { mode = 'move', ids = [] } = {}) {
-  const { folders } = currentModel();
-  const here = (f) => mode === 'move' && ids.length && ids.every((id) => f.data.includes(id));
-  const rows = folders.map((f) =>
-    `<button class="fm-nav fm-pick" data-pick="${esc(f.id)}" data-name="${esc((f.name || '').toLowerCase())}" ${here(f) ? 'disabled' : ''}>${folderThumb(f)}<span class="fm-nav-name">${esc(f.name || '이름 없음')}</span><span class="fm-nav-count">${here(f) ? '현재 위치' : f.data.length}</span></button>`).join('');
+// 옮길 곳 고르기. 누르면 바로 정해진다(잘못 눌러도 되돌리기로 돌아온다). 폴더 id · ROOT · '__new__' 를 돌려준다.
+function pickFolder(ids) {
+  const { folders, root } = currentModel();
+  const inAll = (list) => { const have = new Set(list); return ids.every((id) => have.has(id)); };
+  const tile = (key, thumb, name, sub, here) => `<button class="fm-ftile fm-pick" data-pick="${esc(key)}" data-name="${esc(name.toLowerCase())}"${here ? ' disabled' : ''}>${thumb}<span class="fm-ftile-text"><b>${esc(name)}</b><span class="fm-fcount">${here ? '지금 여기' : sub}</span></span></button>`;
+  const plain = (i) => `<span class="fm-thumb plain">${icon(i)}</span>`;
+  const last = ui.lastDest.map(folderById).filter(Boolean);
+  const list = [...last, ...folders.filter((f) => !last.includes(f))];
   return openModal(
-    `<h3 id="fm-dialog-title">${esc(title)}</h3>
-     <label class="fm-search fm-pick-search">${icon('search')}<input type="search" placeholder="${mode === 'move' ? '옮길 폴더 검색' : '폴더 검색'}" aria-label="폴더 검색"></label>
-     <div class="fm-picker">${rows || '<div class="fm-empty">폴더가 없습니다</div>'}<div class="fm-empty fm-pick-none" hidden>맞는 폴더가 없습니다</div></div>
-     ${mode === 'move' ? `<button class="fm-nav fm-pick-new" data-pick="__new__"><span class="fm-thumb plain">${icon('plus')}</span><span class="fm-nav-name">새 폴더 만들기</span><span></span></button>` : ''}
-     <div class="fm-modal-actions"><button class="fm-btn" data-x>취소</button></div>`,
+    `<div class="fm-modal-hd"><h3 id="fm-dialog-title">${ids.length === 1 ? `「${esc(botName(ids[0]) || '봇')}」` : `${ids.length}개`} 옮길 폴더</h3><button class="fm-btn ghost fm-icon fm-x" data-x aria-label="닫기">${icon('close')}</button></div>
+     <label class="fm-search fm-pick-search">${icon('search')}<input type="search" placeholder="폴더 찾기" aria-label="폴더 찾기"></label>
+     <div class="fm-folders fm-picker">${tile('__new__', plain('plus'), '새 폴더', '이름 정하기')}${tile(ROOT, plain('out'), '폴더 밖', `${root.length}개`, inAll(root))}${list.map((f) => tile(f.id, folderThumb(f, 'big'), f.name || '이름 없음', `${f.data.length}개`, inAll(f.data))).join('')}<div class="fm-empty fm-pick-none" hidden>맞는 폴더가 없습니다</div></div>`,
     (modal, close) => {
+      modal.classList.add('fm-pick-modal');
       modal.querySelector('[data-x]').onclick = () => close(null);
       modal.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => close(b.dataset.pick); });
       const input = modal.querySelector('.fm-pick-search input');
-      input.oninput = () => {
-        const q = input.value.trim().toLowerCase();
-        let shown = 0;
-        modal.querySelectorAll('.fm-pick').forEach((b) => { const on = !q || b.dataset.name.includes(q); b.hidden = !on; if (on) shown++; });
-        modal.querySelector('.fm-pick-none').hidden = shown > 0;
-      };
-      if (folders.length > 6) setTimeout(() => input.focus(), 0);
-      modal.querySelectorAll('[data-src]').forEach(async (el) => {
-        const src = await avatars.load(el.dataset.src);
-        if (src && el.isConnected) { const img = document.createElement('img'); img.src = src; el.replaceChildren(img); }
-      });
+      if (input) {
+        input.oninput = () => {
+          const q = input.value.trim().toLowerCase();
+          let shown = 0;
+          modal.querySelectorAll('.fm-pick').forEach((b) => { const on = !q || b.dataset.name.includes(q); b.hidden = !on; if (on) shown++; });
+          modal.querySelector('.fm-pick-none').hidden = shown > 0;
+        };
+        if (!isNarrow()) setTimeout(() => input.focus(), 0); // 휴대폰은 자판이 폴더를 가리므로 띄우지 않는다
+      }
+      lazyAvatars(modal);
     },
   );
 }
 
-async function goToFolderPicker() {
-  const id = await pickFolder('폴더 목록', { mode: 'go' });
-  if (!id) return;
-  openView(id);
+async function pickAndMove(ids) {
+  if (!ids.length) return;
+  const target = await pickFolder(ids);
+  if (target === '__new__') await newFolderFromSelection(ids);
+  else if (target) await moveTo(target, ids);
 }
 
-async function moveSelected() {
-  const ids = [...ui.selected];
+// 봇을 바로 옮긴다. RisuAI가 지우게 될 빈 폴더가 생길 때만 먼저 묻는다.
+async function moveTo(target, ids = [...ui.selected]) {
+  const dest = target === ROOT ? { data: currentModel().root, name: '폴더 밖' } : folderById(target);
+  if (!dest) { toast('그 폴더가 없어졌습니다', { error: true }); return false; }
+  const have = new Set(dest.data);
+  const moving = ids.filter((id) => !have.has(id));
+  if (!moving.length) { toast('이미 거기에 있습니다'); return false; }
   const expect = JSON.stringify(ui.order);
-  const target = await pickFolder(`${ids.length}개 봇 옮기기`, { mode: 'move', ids });
-  if (!target) return;
-  if (target === '__new__') return newFolderFromSelection();
-  const name = folderById(target)?.name || '폴더';
-  const existing = new Set(folderById(target)?.data);
-  const moving = ids.filter(id => !existing.has(id));
-  if (await save(`${moving.length}개 → ${name}`, (o) => moveBotsToFolder(o, moving, target), { expect })) clearSelection();
+  if (!await okToEmpty(moving, target)) return false;
+  const what = moving.length === 1 ? botName(moving[0]) || '봇 1개' : `${moving.length}개`;
+  return save(`${what} → ${dest.name || '이름 없음'}`, (o) => (target === ROOT ? moveBotsToRoot(o, moving) : moveBotsToFolder(o, moving, target)), {
+    expect,
+    after: () => {
+      for (const id of ids) ui.selected.delete(id);
+      ui.anchor = null;
+      if (target !== ROOT) ui.lastDest = [target, ...ui.lastDest.filter((x) => x !== target)].slice(0, LAST_DEST_MAX);
+    },
+  });
 }
 
-async function newFolderFromSelection() {
-  const ids = [...ui.selected];
+async function newFolderFromSelection(ids = [...ui.selected]) {
   if (!ids.length) { toast('새 폴더에 넣을 봇을 먼저 고르세요'); return; }
   const name = await askText('새 폴더', { placeholder: '폴더 이름', confirm: '만들기', desc: `고른 봇 ${ids.length}개를 새 폴더에 넣습니다.` });
   if (!name) return;
   const expect = JSON.stringify(ui.order);
-  if (!await confirmNewMove(ids, name)) return;
+  if (!await okToEmpty(ids, null)) return;
   let made = null;
   const ok = await save(`새 폴더 "${name}"`, (o) => { const r = createFolder(o, name, ids); made = r.folder.id; return r.order; },
     { expect, after: () => { ui.view = made; ui.folderLabel = ""; ui.folderSort = "default"; } });
@@ -6834,8 +6955,9 @@ async function createFolderFlow() {
   const name = await askText('새 폴더', { placeholder: '폴더 이름', confirm: '다음', desc: 'RisuAI는 빈 폴더를 지우므로, 이어서 넣을 봇을 고릅니다. 다른 폴더의 봇도 고를 수 있습니다.' });
   if (!name) return;
   ui.pending = name;
-  renderChrome();
-  toast('넣을 봇을 고른 뒤 아래 "폴더 만들기"를 누르세요', { ms: 4000 });
+  // 첫 화면에는 봇이 없으므로 폴더 밖 봇부터 보여 준다. 다른 폴더로 가서 골라도 된다.
+  if (currentModel().root.length) openView(ROOT); else render(true);
+  toast('넣을 봇을 고른 뒤 「폴더 만들기」를 누르세요', { ms: 4000 });
 }
 
 async function makePendingFolder() {
@@ -6843,7 +6965,7 @@ async function makePendingFolder() {
   const ids = [...ui.selected];
   if (!name || !ids.length) return;
   const expect = JSON.stringify(ui.order);
-  if (!await confirmNewMove(ids, name)) return;
+  if (!await okToEmpty(ids, null)) return;
   let made = null;
   const ok = await save(`새 폴더 "${name}"`, (o) => { const r = createFolder(o, name, ids); made = r.folder.id; return r.order; },
     { expect, after: () => { ui.view = made; ui.folderLabel = ""; ui.folderSort = "default"; } });
@@ -6853,10 +6975,6 @@ async function makePendingFolder() {
 function cancelPendingFolder() {
   ui.pending = null;
   clearSelection();
-}
-
-async function moveSelectedToRoot() {
-  await reviewedMove(ROOT);
 }
 
 async function renameFolder(fid = ui.view) {
@@ -6952,7 +7070,7 @@ async function unfoldFolder(fid = ui.view) {
 
 // 정리 점검. 같은 봇이 여러 자리에 있는지는 순서 데이터만으로 바로 본다.
 // 지워진 자리·같은 이름은 모든 봇을 알아야 하므로, 해적판에서 아직 모르는 봇이 있으면 '전체 확인'을 따로 실행한다.
-async function runCheck() {
+const runCheck = tidyTool('check', async () => {
   try {
     ui.order = await readOrder();
     rosterSetIds(orderBotIds(ui.order));
@@ -6969,7 +7087,7 @@ async function runCheck() {
     ? `겹친 자리는 모두 확인했습니다. 아직 확인하지 않은 봇 ${unknown.length}개가 있어 지워진 자리·같은 이름은 일부만 보았습니다.`
     : parts.length ? '아래 항목을 찾았습니다. 이름이 같은 봇은 알려 주기만 합니다.' : '겹치거나 빈 자리가 없습니다.';
   const action = await openModal(
-    `<h3 id="fm-dialog-title">정리 점검</h3><p class="fm-desc">${esc(desc)}</p>
+    `<h3 id="fm-dialog-title">${icon('scan')} 빈 자리·겹침</h3><p class="fm-desc">${esc(desc)}</p>
      <div class="fm-report">${parts.join('')}</div>
      ${unknown.length ? `<p class="fm-note warn">전체 확인은 아직 확인하지 않은 ${unknown.length}개를 하나씩 읽습니다. 봇이 많으면 오래 걸리고 서버에 부담이 됩니다.</p>` : ''}
      <div class="fm-modal-actions">
@@ -6981,8 +7099,9 @@ async function runCheck() {
       modal.querySelector('[data-x]').onclick = () => close(null);
       modal.querySelectorAll('[data-fix]').forEach((b) => { b.onclick = () => close(b.dataset.fix); });
     },
+    { tool: true },
   );
-  if (action === 'full') { if (await readAllWithProgress()) runCheck(); return; }
+  if (action === 'full') { if (await readAllWithProgress()) return runCheck(); return; }
   if (action === 'dups') await save('겹친 자리를 정리했습니다', (o) => removeDuplicates(o));
   if (action === 'ghosts') {
     // 지우기 직전에 그 자리들을 다시 읽어 정말 없는지 확인한다(오래된 캐시로 지우지 않게).
@@ -6997,7 +7116,7 @@ async function runCheck() {
     await save(`빈 자리 ${gone.size}개를 정리했습니다${check.failed.length ? ` · 확인 못 한 ${check.failed.length}개는 남김` : ''}`,
       (o) => (session === ui.session ? removeGhosts(o, orderBotIds(o).filter((id) => !gone.has(id))) : null), { quiet: true });
   }
-}
+});
 
 // 모든 봇을 읽는다. 진행·실패 수를 보여 주고 중단할 수 있다. 끝까지 읽으면 true.
 async function readAllWithProgress() {
@@ -7047,64 +7166,67 @@ async function reload() {
 
 // ── 사이드바 배열 ──
 
-async function openSidebarDialog() {
-  let mode = ui.grid.mode;
-  let cols = ui.grid.cols;
-  const decor = { align: ui.grid.align, motion: ui.grid.motion, borderless: ui.grid.borderless };
-  const result = await openModal(
-    `<h3>사이드바 배열</h3>
-     <p class="fm-desc">왼쪽 캐릭터 사이드바의 배열과 꾸미기를 설정합니다.\n설정은 서버에 저장되어 새로고침하거나 테마를 바꿔도 유지됩니다.</p>
-     <span class="fm-label">배열 방식</span>
+// 설정 창의 사이드바 배열 칸. 오른쪽 미리보기는 고르는 대로 바뀐다.
+function gridSettingsHtml() {
+  return `<span class="fm-label">사이드바 배열</span>
      <div class="fm-options">
        <button class="fm-option" data-mode="off">기본 1열<small>여러 열 끄기</small></button>
        <button class="fm-option" data-mode="all">항상 여러 열<small>목록 전체</small></button>
-       <button class="fm-option" data-mode="folder">폴더 열 때만<small>열린 폴더 내부만 여러 열</small></button>
+       <button class="fm-option" data-mode="folder">폴더 열 때만<small>열린 폴더 안만</small></button>
      </div>
-     <span class="fm-label">열 수</span>
-     <div class="fm-options cols4">${[2, 3, 4, 5].map((n) => `<button class="fm-option" data-cols="${n}">${n}열</button>`).join('')}</div>
-     <div class="fm-preview"><div class="fm-mini" data-mini></div><p data-say></p></div>
-     <span class="fm-label">꾸미기 · 배열과 별도로 적용</span>
+     <div class="fm-options cols4 fm-cols">${[2, 3, 4, 5].map((n) => `<button class="fm-option" data-cols="${n}">${n}열</button>`).join('')}</div>
+     <span class="fm-label">꾸미기</span>
      <div class="fm-options fm-sidebar-decor">
        <button class="fm-option" data-decor="align" aria-pressed="false">정렬·간격 보정<small>버튼과 목록 정렬</small></button>
-       <button class="fm-option" data-decor="motion" aria-pressed="false">열림 효과·폭 전환<small>동작 줄이기 설정 존중</small></button>
-       <button class="fm-option" data-decor="borderless" aria-pressed="false">폴더 테두리 숨김<small>폴더 아이콘과 열린 박스</small></button>
+       <button class="fm-option" data-decor="motion" aria-pressed="false">열림 효과<small>동작 줄이기 존중</small></button>
+       <button class="fm-option" data-decor="borderless" aria-pressed="false">테두리 숨김<small>폴더와 열린 박스</small></button>
      </div>
-     <p class="fm-note">꾸미기는 기본 1열에서도 사용할 수 있습니다. 폴더·메뉴 효과는 열릴 때 적용됩니다.</p>
-     <p class="fm-note">처음 적용할 때 RisuAI가 이 플러그인의 '메인 화면 접근' 권한을 묻습니다. 허용해야 사이드바에 반영됩니다.</p>
-     <div class="fm-modal-actions"><button class="fm-btn" data-x>취소</button><button class="fm-btn primary" data-ok>적용</button></div>`,
-    (modal, close) => {
-      const sync = () => {
-        modal.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
-        modal.querySelectorAll('[data-cols]').forEach((b) => { b.classList.toggle('on', +b.dataset.cols === cols); b.disabled = mode === 'off'; });
-        modal.querySelectorAll('[data-decor]').forEach((b) => {
-          b.classList.toggle('on', decor[b.dataset.decor]);
-          b.setAttribute('aria-pressed', String(decor[b.dataset.decor]));
-        });
-        const n = mode === 'off' ? 1 : cols;
-        const mini = modal.querySelector('[data-mini]');
-        mini.style.gridTemplateColumns = `repeat(${n},12px)`;
-        mini.innerHTML = Array.from({ length: n * 4 }, (_, i) => `<i class="${i === 0 || (mode !== 'all' && i % n === 0 && i < n * 2) ? 'f' : ''}"></i>`).join('');
-        modal.querySelector('[data-say]').innerHTML = mode === 'off'
-          ? '사이드바를 <b>기본 1열</b>로 둡니다.'
-          : mode === 'all' ? `사이드바 전체를 <b>${cols}열</b>로 펼칩니다.` : `평소엔 1열, <b>폴더를 열면 ${cols}열</b>로 펼칩니다.`;
-      };
-      modal.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { mode = b.dataset.mode; sync(); }; });
-      modal.querySelectorAll('[data-cols]').forEach((b) => { b.onclick = () => { cols = +b.dataset.cols; sync(); }; });
-      modal.querySelectorAll('[data-decor]').forEach((b) => { b.onclick = () => { decor[b.dataset.decor] = !decor[b.dataset.decor]; sync(); }; });
-      modal.querySelector('[data-x]').onclick = () => close(null);
-      modal.querySelector('[data-ok]').onclick = () => close({ mode, cols, ...decor });
-      sync();
-    },
-  );
-  if (!result) return;
+     <p class="fm-note">처음 저장할 때 RisuAI가 이 플러그인의 '메인 화면 접근' 권한을 묻습니다. 허용해야 사이드바에 반영됩니다.</p>`;
+}
+
+function gridSettingsBind(modal, d) {
+  const g = d.grid;
+  const box = modal.querySelector('[data-sb-preview]');
+  const { folders, root } = currentModel();
+  const open = folders.find((f) => f.data.length > 3) || folders[0];
+  const say = modal.querySelector('[data-sb-say]');
+  const sync = () => {
+    modal.querySelectorAll('[data-mode]').forEach((b) => { const on = b.dataset.mode === g.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    modal.querySelectorAll('[data-cols]').forEach((b) => { b.classList.toggle('on', +b.dataset.cols === g.cols); b.disabled = g.mode === 'off'; });
+    modal.querySelectorAll('[data-decor]').forEach((b) => { b.classList.toggle('on', g[b.dataset.decor]); b.setAttribute('aria-pressed', String(g[b.dataset.decor])); });
+    const outer = g.mode === 'all' ? g.cols : 1;
+    const inner = g.mode === 'off' ? 1 : g.cols;
+    const item = (thumb) => `<span class="fm-sbp-i">${thumb}</span>`;
+    const top = [
+      d.fav ? item(folderThumb({ imgFile: fav.folder.imgFile, color: 'yellow', name: '★' })) : '',
+      d.recent ? item(folderThumb({ imgFile: plusStore.state.recent.imgFile, color: 'blue', name: '최근' })) : '',
+    ].join('');
+    const inside = open ? open.data.slice(0, inner * 2).map((id) => item(avatarHtml(roster.chars.get(id), id))).join('') : '';
+    box.className = `fm-sbp${g.borderless ? ' flat' : ''}`;
+    box.style.setProperty('--n', outer);
+    box.style.setProperty('--m', inner);
+    box.innerHTML = top + (open ? item(folderThumb(open, 'big')) + `<div class="fm-sbp-in">${inside}</div>` : '')
+      + folders.filter((f) => f !== open).slice(0, outer * 2).map((f) => item(folderThumb(f, 'big'))).join('')
+      + root.slice(0, outer).map((id) => item(avatarHtml(roster.chars.get(id), id))).join('');
+    say.textContent = g.mode === 'off' ? '기본 1열' : g.mode === 'all' ? `항상 ${g.cols}열` : `폴더를 열면 ${g.cols}열`;
+    lazyAvatars(box);
+  };
+  modal.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { g.mode = b.dataset.mode; sync(); }; });
+  modal.querySelectorAll('[data-cols]').forEach((b) => { b.onclick = () => { g.cols = +b.dataset.cols; sync(); }; });
+  modal.querySelectorAll('[data-decor]').forEach((b) => { b.onclick = () => { g[b.dataset.decor] = !g[b.dataset.decor]; sync(); }; });
+  modal.querySelectorAll('[data-sw]').forEach((b) => b.addEventListener('click', sync));
+  sync();
+}
+
+async function gridSettingsSave(next) {
+  if (JSON.stringify(normalizeGrid(next)) === JSON.stringify(normalizeGrid(ui.grid))) return;
   try {
-    ui.grid = await saveGrid(result);
-    renderChrome();
+    ui.grid = await saveGrid(next);
     const applied = await applyGrid(ui.grid);
     if (applied === 'ok') toast(`사이드바: ${gridLabel(ui.grid)}`);
     else if (applied === 'nosidebar') toast(`사이드바: ${gridLabel(ui.grid)} · 사이드바가 보일 때 적용됩니다`);
     else if (applied === 'nostructure') toast('설정은 저장했지만 이 RisuAI의 사이드바 구조를 알아보지 못해 반영되지 않을 수 있습니다', { error: true, ms: 6000 });
-    else toast('설정은 저장했지만 메인 화면 접근 권한이 없어 아직 반영하지 못했습니다. 다시 적용하면 권한을 묻습니다', { error: true, ms: 6000 });
+    else toast('설정은 저장했지만 메인 화면 접근 권한이 없어 아직 반영하지 못했습니다. 다시 저장하면 권한을 묻습니다', { error: true, ms: 6000 });
   } catch (err) { toastError(err); }
 }
 
@@ -7203,7 +7325,6 @@ async function loadPrefs() {
     manage.fields = saved?.fields || {};
     ui.loadAll = !!(saved && saved.loadAll);
     if (saved && FAV_SORTS.some(([k]) => k === saved.favSort)) fav.sort = saved.favSort;
-    fav.fold = !!(saved && saved.favFold);
     if (saved && ['recent', 'order'].includes(saved.labelSort)) labelUi.sort = saved.labelSort;
     labelUi.fold = true; // 「내 라벨」 칸은 창을 열 때마다 접힌 상태로 시작한다(펼친 상태를 기억하지 않음)
   } catch {}
@@ -7211,7 +7332,7 @@ async function loadPrefs() {
 }
 
 function savePrefs() {
-  try { ui.prefs?.setItem(PREFS_KEY, { smart: manage.smart, fields: manage.fields, display: ui.display, view: ui.view, loadAll: !!ui.loadAll, favSort: fav.sort, favFold: fav.fold, labelSort: labelUi.sort }); } catch {}
+  try { ui.prefs?.setItem(PREFS_KEY, { smart: manage.smart, fields: manage.fields, display: ui.display, view: ui.view === VIEW_TIDY ? VIEW_ALL : ui.view, loadAll: !!ui.loadAll, favSort: fav.sort, labelSort: labelUi.sort }); } catch {}
 }
 
 // ── 껍데기·이벤트 ──
@@ -7219,72 +7340,42 @@ function savePrefs() {
 function shellHtml() {
   return `<div class="fm-root"><div class="fm-app view-${ui.display}">
     <header class="fm-top">
-      <div class="fm-brand"><span class="fm-logo">${icon('folder')}</span><div><b>Risu 폴더 마스터</b><small>${updVersionHtml()}<span data-top-summary></span></small></div></div>
-      <label class="fm-search">${icon('search')}<input type="search" placeholder="봇·폴더·라벨·명령 검색" aria-label="봇·폴더·라벨·명령 검색"><button class="fm-search-clear" type="button" data-act="clear-search" title="검색 지우기" aria-label="검색 지우기">${icon('close')}</button><button class="fm-kbd fm-only-desktop" type="button" data-act="palette" title="명령 창 (Ctrl+K)" tabindex="-1">Ctrl K</button></label>
-      <span class="fm-spacer"></span>
-      <span class="fm-busy">저장 중</span>
-      <button class="fm-loading" data-act="roster-retry" disabled>봇 정보 불러오는 중</button>
-      <div class="fm-seg" role="group" aria-label="보기">
-        <button data-display="tiles" title="작은 타일" aria-label="작은 타일">${icon('tiles')}</button>
-        <button data-display="list" title="목록" aria-label="목록">${icon('list')}</button>
-      </div>
-      <button class="fm-btn" data-act="reorg" data-lock title="AI로 봇을 분류해 폴더를 새로 짜거나 바꿉니다">${icon('sparkle')}<span class="fm-text">AI 재정리</span></button>
-      <button class="fm-btn" data-act="reorder" data-lock title="끌어서 순서·폴더 옮기기">${icon('move')}<span class="fm-text">순서 편집</span></button>
-      <button class="fm-btn pill-undo" data-act="undo-top" data-lock hidden title="방금 변경 되돌리기 (Ctrl+Z)">${icon('undo')}<span class="fm-text">되돌리기</span></button>
-      <span class="fm-divider"></span>
-      <button class="fm-btn ghost fm-icon" data-act="settings-top" data-lock title="설정" aria-label="설정">${icon('gear')}</button>
-      <div class="fm-menu-wrap">
-        <button class="fm-btn fm-icon" data-act="menu" data-lock title="도구" aria-label="도구">${icon('more')}</button>
-        <div class="fm-menu">
-          <button data-display="tiles" class="fm-only-mobile">${icon('tiles')}작은 타일</button>
-          <button data-display="list" class="fm-only-mobile">${icon('list')}목록</button>
-          <h6>정리</h6>
-          <button data-act="wizard">${icon('wand')}정리 마법사<small data-n="wizard"></small></button>
-          <button data-act="dups">${icon('copy')}중복 봇 찾기<small data-n="dups"></small></button>
-          <button data-act="archive">${icon('box')}보관함으로 옮기기<small data-n="archive"></small></button>
-          <button data-act="check">${icon('scan')}빈 자리·겹침 검사</button>
-          <h6>꾸미기</h6>
-          <button data-act="icons">${icon('image')}폴더 그림 한 번에</button>
-          <button data-act="sidebar-menu">${icon('sidebar')}사이드바 배열</button>
-          <h6>기록</h6>
-          <button data-act="undo">${icon('undo')}되돌리기<small></small></button>
-          <button data-act="snapshots">${icon('history')}배치 기록</button>
-          <button data-act="stats">${icon('chart')}통계</button>
-          <hr>
-          <button data-act="palette">${icon('command')}명령 창<small>Ctrl K</small></button>
-          <button data-act="reload">${icon('refresh')}새로 불러오기</button>
-          <button data-act="settings">${icon('gear')}설정</button>
-        </div>
-      </div>
+      <span class="fm-logo">${icon('folder')}</span>
+      <div class="fm-head"></div>
+      <div class="fm-brand">${updVersionHtml()}</div>
+      <label class="fm-search">${icon('search')}<input type="search" placeholder="봇·폴더·라벨·명령 검색" aria-label="봇·폴더·라벨·명령 검색"><button class="fm-search-clear" type="button" data-act="clear-search" title="검색 지우기" aria-label="검색 지우기">${icon('close')}</button><button class="fm-kbd" type="button" data-act="palette" title="명령 창 (Ctrl+K)" tabindex="-1">Ctrl K</button></label>
+      <span class="fm-busy"><span>저장 중</span></span>
+      <button class="fm-loading" data-act="roster-retry" disabled></button>
+      <button class="fm-btn ghost fm-icon fm-search-open" data-act="search-open" data-lock title="검색" aria-label="검색">${icon('search')}</button>
+      <button class="fm-btn fm-tidy-btn" data-act="tidy" data-lock aria-label="정리 센터">${icon('select')}<span class="fm-text">정리 센터</span><em data-tidy-badge hidden></em></button>
+      <button class="fm-btn ghost fm-icon" data-act="undo-top" data-lock aria-label="되돌리기">${icon('undo')}</button>
+      <button class="fm-btn ghost fm-icon" data-act="settings" data-lock title="설정" aria-label="설정">${icon('gear')}</button>
       <button class="fm-btn ghost fm-icon" data-act="close" title="닫기" aria-label="닫기">${icon('close')}</button>
     </header>
-    <div class="fm-banner"><p><b>순서 편집 중</b><span class="fm-only-desktop"> — 봇과 폴더를 끌어서 옮기세요. 봇을 왼쪽 폴더에 놓으면 그 폴더로 들어갑니다.</span><span class="fm-only-mobile"> — 길게 눌러 끄세요. 위 폴더 칩에 놓으면 그 폴더로 들어갑니다.</span></p>
+    <div class="fm-banner"><p><b>순서 편집 중</b><span class="fm-only-desktop"> — 봇과 폴더를 끌거나 화살표 키로 옮긴 뒤 한 번에 저장합니다.</span><span class="fm-only-mobile"> — 길게 눌러 끄세요.</span></p>
       <button class="fm-btn" data-act="reorder-cancel">취소</button><button class="fm-btn primary" data-act="reorder-save">${icon('check')}저장</button></div>
-    <div class="fm-pend-banner"><p><b data-pend-title>새 폴더에 넣을 봇을 고르세요</b><span class="fm-only-desktop"> — 다른 폴더의 봇도 함께 고를 수 있습니다.</span></p>
+    <div class="fm-pend-banner"><p><b data-pend-title></b><span class="fm-only-desktop"> — 다른 폴더의 봇도 함께 고를 수 있습니다.</span></p>
       <button class="fm-btn" data-act="pending-cancel">취소</button><button class="fm-btn primary" data-act="pending-make-top" disabled>${icon('check')}폴더 만들기</button></div>
     <div class="fm-body">
       <div class="fm-rail-col">
+        <div class="fm-rail-hd" aria-live="polite" hidden></div>
+        <input class="fm-find-folder" placeholder="폴더 찾기" aria-label="폴더 찾기">
         <nav class="fm-rail" aria-label="폴더"></nav>
-        <div class="fm-rail-foot">
-          <button class="fm-sb-chip" data-act="sidebar" data-lock title="RisuAI 사이드바 배열 · 꾸미기">${icon('sidebar')}<div><b>Risu 사이드바 배열</b><small data-sb-sub>열 수 · 꾸미기</small></div><span class="fm-sb-badge" data-grid-label></span></button>
-        </div>
       </div>
-      <main class="fm-main"><div class="fm-head"></div><div class="fm-filterbar"></div><div class="fm-scroll"></div>
+      <main class="fm-main"><div class="fm-filterbar"></div><div class="fm-scroll"></div>
         <div class="fm-selbar" role="toolbar" aria-label="고른 봇">
           <button class="fm-count" data-act="show-selection" title="고른 봇 보기"></button>
-          <button class="fm-btn fm-sheet-open fm-norm" data-act="sheet">선택 작업</button>
           <button class="fm-btn fm-norm" data-act="unhide" hidden>숨긴 선택 해제</button>
           <button class="fm-btn primary fm-pend" data-act="pending-make">${icon('check')}폴더 만들기</button>
           <button class="fm-btn fm-pend" data-act="pending-cancel">취소</button>
           <button class="fm-btn primary fm-norm" data-act="move">${icon('folder')}폴더로 옮기기</button>
-          <button class="fm-btn fm-norm" data-act="new-folder">${icon('plus')}<span class="fm-text">새 폴더</span></button>
-          <button class="fm-btn fm-norm" data-act="to-root">${icon('out')}<span class="fm-text">폴더 밖으로</span></button>
-          <span class="fm-divider fm-norm"></span>
-          <button class="fm-btn ghost fm-icon fm-norm" data-act="tag-selected" title="선택한 봇에 라벨 붙이기" aria-label="선택한 봇에 라벨 붙이기">${icon('tag')}</button>
-          <button class="fm-btn ghost fm-icon fm-norm" data-act="fav-selected" title="선택한 봇 즐겨찾기 추가 / 해제" aria-label="선택한 봇 즐겨찾기 추가 / 해제">${icon('star')}</button>
-          <button class="fm-btn ghost fm-icon fm-norm" data-act="clear" title="선택 해제" aria-label="선택 해제">${icon('close')}</button>
+          <button class="fm-btn fm-norm" data-act="invert" title="지금 화면에서 고른 것과 안 고른 것을 바꿉니다">${icon('refresh')}<span class="fm-text">선택 반전</span></button>
+          <button class="fm-btn fm-norm" data-act="tag-selected" title="고른 봇에 라벨 붙이기" aria-label="고른 봇에 라벨 붙이기">${icon('tag')}<span class="fm-text">라벨</span></button>
+          <button class="fm-btn fm-norm" data-act="fav-selected" title="고른 봇 즐겨찾기 추가·해제" aria-label="고른 봇 즐겨찾기 추가·해제">${icon('star')}<span class="fm-text">즐겨찾기</span></button>
+          <button class="fm-btn ghost fm-icon fm-norm" data-act="clear" title="선택 해제 (Esc)" aria-label="선택 해제">${icon('close')}</button>
         </div>
       </main>
+      <div class="fm-tidy"><nav class="fm-tasks" aria-label="정리 도구"></nav><section class="fm-pane"></section></div>
     </div>
   </div></div>`;
 }
@@ -7296,10 +7387,11 @@ function startLoadAllIfWanted() {
   rosterAll().then((r) => { if (r === 'done' && ui.app) renderMain(true); });
 }
 
-async function openSettings() {
+async function openSettings(tab) {
+  if (tab) ui.setTab = tab;
   const originalTheme=plus.theme;
   let loadAll = !!ui.loadAll;
-  const draft = { ...plusSidebarDraft(), solo: labelStore.state.opts.solo, finish: labelStore.state.opts.finish, archOn: plusStore.state.archive.on, archDays: plusStore.state.archive.days };
+  const draft = { ...plusSidebarDraft(), grid: { ...normalizeGrid(ui.grid) }, solo: labelStore.state.opts.solo, finish: labelStore.state.opts.finish, archOn: plusStore.state.archive.on, archDays: plusStore.state.archive.days };
   const official = roster.mode === 'full';
   const result = await openModal(
     `<div class="fm-modal-hd"><h3 id="fm-dialog-title">${icon('gear')}설정</h3><button class="fm-btn ghost fm-icon fm-x" data-x aria-label="닫기">${icon('close')}</button></div>
@@ -7310,9 +7402,9 @@ async function openSettings() {
        <div class="fm-set-body">
          <section data-pane="look">${plusThemesHtml()}<span class="fm-label">봇 카드 표시</span>
          ${[['labels','라벨'],['last','최근 대화'],['creator','제작자']].map(([k,t])=>`<label><input type="checkbox" data-field="${k}" ${(manage.fields[k]??(k==='labels'||k==='last'))?'checked':''}> ${t}　</label>`).join('')}</section>
-         <section data-pane="side" hidden>${plusSidebarSettingsHtml(draft)}</section>
+         <section data-pane="side" hidden><div class="fm-side-set"><div>${gridSettingsHtml()}${plusSidebarSettingsHtml(draft)}</div><aside><b>미리보기</b><div data-sb-preview></div><small data-sb-say></small></aside></div></section>
          <section data-pane="label" hidden>${labelSettingsHtml(draft)}</section>
-         <section data-pane="clean" hidden>${archiveSettingsHtml(draft)}<label><input type="checkbox" data-field="autoEmpty" ${manage.fields.autoEmpty?'checked':''}> 마지막 봇 이동 시 빈 폴더 정리 기본 허용</label></section>
+         <section data-pane="clean" hidden>${archiveSettingsHtml(draft)}<label><input type="checkbox" data-field="autoEmpty" ${manage.fields.autoEmpty?'checked':''}> 폴더의 마지막 봇을 옮길 때 묻지 않기 (빈 폴더는 RisuAI가 지웁니다)</label></section>
          <section data-pane="load" hidden><span class="fm-label">봇 정보 불러오기</span>
            <div class="fm-options cols2">
              <button class="fm-option" data-load="lazy">보이는 봇만<small>가볍게 · 기본</small></button>
@@ -7321,7 +7413,7 @@ async function openSettings() {
            <p class="fm-note" data-load-note></p></section>
        </div>
      </div>
-     <div class="fm-modal-actions"><button class="fm-btn" data-x>취소</button><button class="fm-btn primary" data-ok>저장</button></div>`,
+     <div class="fm-modal-actions"><small class="fm-count-note">v${FM_VERSION}</small><span class="fm-spacer"></span><button class="fm-btn" data-x>취소</button><button class="fm-btn primary" data-ok>저장</button></div>`,
     (modal, close) => {
       const sync = () => {
         modal.querySelectorAll('[data-load]').forEach((b) => b.classList.toggle('on', (b.dataset.load === 'all') === loadAll));
@@ -7344,6 +7436,7 @@ async function openSettings() {
       modal.querySelectorAll('[data-theme]').forEach(b=>{b.onclick=()=>{plusApplyTheme(b.dataset.theme);modal.querySelectorAll('[data-theme]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))})}});
       modal.querySelectorAll('[data-load]').forEach((b) => { b.onclick = () => { loadAll = b.dataset.load === 'all'; sync(); }; });
       plusSidebarSettingsBind(modal, draft);
+      gridSettingsBind(modal, draft);
       labelSettingsBind(modal, draft);
       archiveSettingsBind(modal, draft);
       modal.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => close(null); });
@@ -7360,10 +7453,12 @@ async function openSettings() {
   manage.fields = result.fields;
   ui.loadAll = result.loadAll;
   savePrefs();
-  toast('테마와 설정을 저장했습니다');
+  toast('설정을 저장했습니다');
+  await gridSettingsSave(draft.grid);
+  if (!ui.app) return;
   if (turnedOn) startLoadAllIfWanted();
   else if (!ui.loadAll) rosterCancelQueue(); // 뒤에서 읽던 것은 멈추고, 보이는 봇은 다시 요청된다
-  renderMain(true);
+  render(true);
 }
 
 async function loadAllNames() {
@@ -7389,7 +7484,7 @@ async function locateInSidebar(target) {
     let found = await findSidebarTarget(doc, order, target, exists);
     if (found.mismatch && roster.mode === 'single') {
       const scope = [...order.filter((x) => typeof x === 'string'), ...(folder ? folder.data : [])].filter((id) => !roster.verified(id));
-      if (scope.length > 80) { toast(`사이드바와 맞춰 보려면 확인하지 않은 봇 ${scope.length}개를 읽어야 합니다. 정리 점검의 전체 확인 뒤 다시 해 주세요`, { error: true, ms: 7000 }); return; }
+      if (scope.length > 80) { toast(`사이드바와 맞춰 보려면 확인하지 않은 봇 ${scope.length}개를 읽어야 합니다. 정리 센터 「빈 자리·겹침」의 전체 확인 뒤 다시 해 주세요`, { error: true, ms: 7000 }); return; }
       await rosterVerify(scope);
       if (session !== ui.session) return;
       found = await findSidebarTarget(doc, order, target, exists);
@@ -7445,7 +7540,7 @@ function runFolderAction(act, fid) {
 async function folderMoreSheet(fid = ui.view) {
   const f = folderById(fid);
   if (!f) return;
-  const items = FOLDER_ITEMS.filter(([a]) => a !== 'locate');
+  const items = FOLDER_ITEMS;
   const act = await openModal(
     `<h3 id="fm-dialog-title">${esc(f.name || '폴더')}</h3>
      <div class="fm-sheet">${items.map(([a, i, t]) => `<button class="fm-btn${a === 'unfold' ? ' danger' : ''}" data-a="${a}">${icon(i)}${folderItemLabel(a, t, f.id)}</button>`).join('')}</div>
@@ -7548,26 +7643,8 @@ async function runBotAction(act, id) {
   if (act === 'locate') locateBot(id);
   else if (act === 'star') favToggleStar(id);
   else if (act === 'label') openLabelPicker([id]);
-  else if (act === 'to-root-one') await reviewedMove(ROOT,[id],true);
-  else if (act === 'move') {
-    const expect = JSON.stringify(ui.order);
-    const target = await pickFolder('봇 옮기기', { mode: 'move', ids: [id] });
-    if (target === '__new__') { ui.selected = new Set([id]); newFolderFromSelection(); }
-    else if (target) save(`${botName(id) || '봇'} → ${folderById(target)?.name || '폴더'}`, (o) => moveBotsToFolder(o, [id], target), { expect });
-  }
-}
-
-// 도구 메뉴 옆의 할 일 개수. 메뉴를 열 때만 센다.
-function menuCounts(menu) {
-  const set = (k, t) => { const el = menu.querySelector(`[data-n="${k}"]`); if (el) el.textContent = t; };
-  try {
-    const { root } = currentModel();
-    set('wizard', root.length ? `폴더 밖 ${root.length}` : '');
-    const dups = findDuplicates(orderBotIds(ui.order), roster.chars, plusStore.state.dupIgnore).length;
-    set('dups', dups ? `${dups}묶음` : '');
-    const arch = archiveList(plusStore.state.archive.days).filter((x) => !favIsStar(x.id)).length;
-    set('archive', arch ? `${arch}개` : '');
-  } catch {}
+  else if (act === 'to-root-one') await moveTo(ROOT, [id]);
+  else if (act === 'move') await pickAndMove([id]);
 }
 
 // 폴더 정렬: 폴더끼리의 순서만 바꾼다(폴더 안 봇 순서·폴더 밖 봇 자리는 그대로).
@@ -7608,7 +7685,7 @@ async function sortFoldersDialog() {
 }
 
 function folderOf(target) {
-  const lab = target.closest?.('.fm-rail .fm-nav[data-label], .fm-head-text[data-label]');
+  const lab = target.closest?.('.fm-rail .fm-nav[data-label], .fm-qchip[data-label], .fm-head-text[data-label]');
   if (lab) return labelDef(lab.dataset.label) ? VIEW_LABEL + lab.dataset.label : null;
   const el = target.closest?.('.fm-ftile[data-folder], .fm-rail .fm-nav[data-view], [data-fav-menu]');
   if (!el) return null;
@@ -7638,7 +7715,8 @@ async function showSelection() {
 
 function openView(view) {
   // 검색 결과에서 폴더로 들어가면 검색어를 비운다(폴더 이름 검색어로 봇을 거르지 않게).
-  if (ui.query) { ui.query = ''; ui.app.querySelector('.fm-search input').value = ''; }
+  if (tidy.busy) return;
+  resetSearch();
   if (ui.view !== view) { ui.folderSort = 'default'; ui.folderLabel = ''; }
   ui.view = view;
   savePrefs();
@@ -7646,67 +7724,63 @@ function openView(view) {
 }
 
 function clearSearch() {
-  const input = ui.app?.querySelector('.fm-top .fm-search input');
-  if (input) input.value = '';
+  resetSearch();
+  render();
+  if (!isNarrow()) ui.app.querySelector('.fm-top input').focus();
+}
+
+function resetSearch() {
+  ui.cancelSearch?.();
   ui.query = '';
-  renderMain(false);
-  renderChrome();
-  input?.focus();
+  ui.app.querySelector('.fm-top input').value = '';
+  ui.app.classList.remove('is-search');
+}
+
+function goBack() {
+  // 휴대폰의 정리 센터는 목록 → 도구 두 단계다.
+  if (ui.view === VIEW_TIDY && tidy.open && isNarrow()) { tidyGo(''); return; }
+  openView(VIEW_ALL);
 }
 
 const ACTIONS = {
   smart: smartDialog,
-  'fold-rail': () => { manage.folded=!manage.folded; renderRail(); },
-  split: () => { if (!manage.target) return chooseDestination(); manage.target=''; render(true); },
-  destination: chooseDestination,
-  send: () => reviewedMove(manage.target),
-  sheet: selectionSheet,
-  unhide: () => { const shown=new Set(ui.visible); for(const id of ui.selected)if(!shown.has(id))ui.selected.delete(id); syncSelection(); },
-  invert: () => { for(const id of new Set(ui.visible))ui.selected.has(id)?ui.selected.delete(id):ui.selected.add(id); ui.anchor=null; syncSelection(); },
+  tidy: openTidy,
+  'search-open': () => { ui.app.classList.add('is-search'); ui.app.querySelector('.fm-top input').focus(); },
+  'search-all': () => { const q = ui.query; openView(VIEW_ALL); setQuery(q); },
+  unhide: () => { const shown = new Set(ui.visible); for (const id of ui.selected) if (!shown.has(id)) ui.selected.delete(id); syncSelection(); },
+  invert: () => { for (const id of new Set(ui.visible)) ui.selected.has(id) ? ui.selected.delete(id) : ui.selected.add(id); ui.anchor = null; syncSelection(); },
   'roster-retry': () => { rosterStart(orderBotIds(ui.order)).then(() => { render(true); startLoadAllIfWanted(); }).catch(toastError); renderChrome(); },
   settings: () => openSettings(),
-  'settings-top': () => openSettings(),
   'clear-search': () => clearSearch(),
   'save-folder-sort': () => saveFolderSort(),
-  back: () => openView(VIEW_ALL),
-  'locate-folder': () => locateInSidebar({ id: null, folder: ui.view }),
+  back: () => goBack(),
   'load-all': () => loadAllNames(),
   close: async () => { if (ui.reorder && !(await cancelReorder())) return; closeManager(); },
   'folder-more': () => {
     if (matchMedia('(max-width:760px)').matches) { folderMoreSheet(); return; }
-    const r = ui.app.querySelector('.fm-head [data-act="folder-more"]')?.getBoundingClientRect();
-    openFolderMenu(ui.view, r ? r.right - 190 : 40, r ? r.bottom + 6 : 40, FOLDER_ITEMS.filter(([a]) => a !== 'locate'));
+    const r = ui.app.querySelector('.fm-filterbar [data-act="folder-more"]')?.getBoundingClientRect();
+    openFolderMenu(ui.view, r ? r.right - 190 : 40, r ? r.bottom + 6 : 40);
     ui.menuAt = 0; // 버튼으로 연 메뉴는 길게 누르기 뒤의 클릭 무시 시간을 두지 않는다
   },
   'show-selection': () => showSelection(),
-  'folder-list': () => goToFolderPicker(),
-  menu: () => { const m = ui.app.querySelector('.fm-menu'); if (m.classList.toggle('open')) menuCounts(m); },
   'sort-folders': () => sortFoldersDialog(),
   undo: () => undo(),
   'undo-top': () => undo(),
   check: () => runCheck(),
   reload: () => reload(),
-  sidebar: () => openSidebarDialog(),
-  'sidebar-menu': () => openSidebarDialog(),
-  reorder: () => { if (ui.view === VIEW_STARS || isLabelView(ui.view)) openView(VIEW_ALL); return startReorder(); },
+  sidebar: () => openSettings('side'),
+  reorder: () => { if (tidy.busy || ui.reorder) return; if ([VIEW_STARS, VIEW_TIDY].includes(ui.view) || isLabelView(ui.view)) openView(VIEW_ALL); return startReorder(); },
   'reorder-save': () => finishReorder(),
   'reorder-cancel': () => cancelReorder(),
   'select-all': () => selectAllVisible(),
-  move: () => moveSelected(),
+  move: () => pickAndMove([...ui.selected]),
   'new-folder': () => newFolderFromSelection(),
-  'to-root': () => moveSelectedToRoot(),
   clear: () => clearSelection(),
   'create-folder': () => createFolderFlow(),
   'pending-make': () => makePendingFolder(),
   'pending-make-top': () => makePendingFolder(),
   'pending-cancel': () => cancelPendingFolder(),
-  rename: () => renameFolder(),
   'update-info': () => openUpdateInfo(),
-  color: () => recolorFolder(),
-  image: () => changeFolderImage(),
-  'folder-up': () => shiftFolder(-1),
-  'folder-down': () => shiftFolder(1),
-  unfold: () => unfoldFolder(),
   'fav-view': () => openView(VIEW_STARS),
   'fav-selected': () => favToggleSelected(),
   'fav-folder-toggle': () => favFolderToggle(),
@@ -7717,7 +7791,6 @@ const ACTIONS = {
   reorg: () => openReorg(),
   dups: () => openDuplicates(),
   archive: () => openArchive(),
-  'archive-snooze': () => archiveSnooze(),
   snapshots: () => openSnapshots(),
   icons: () => openBatchIcons(),
   stats: () => openStats(),
@@ -7730,14 +7803,20 @@ const ACTIONS = {
 function bindEvents(root) {
   const app = ui.app;
   const search = app.querySelector('.fm-search input');
-  const runSearch = debounce(() => { if (!ui.app) return; ui.query = search.value.trim().toLowerCase(); renderMain(false); renderChrome(); }, 140);
+  const runSearch = debounce(() => { if (!ui.app) return; const q = search.value.trim().toLowerCase(); if (q === ui.query) return; if (q && ui.view === VIEW_TIDY) ui.view = VIEW_ALL; ui.query = q; render(); }, 140);
   ui.cancelSearch = runSearch.cancel;
   search.addEventListener('input', () => {
     search.closest('.fm-search')?.classList.toggle('has-val', !!search.value);
     runSearch();
   });
-  root.addEventListener('input', e=>{
-    if(e.target.matches('.fm-find-folder')){manage.filter=e.target.value; manage.folded=false; filterRail();}
+  root.addEventListener('input', (e) => {
+    if (e.target.matches('.fm-find-folder')) { manage.filter = e.target.value; filterRail(); }
+  });
+  root.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.matches('[data-fsort]')) { ui.folderSort = t.value; renderMain(true); }
+    else if (t.matches('[data-label-sort]')) { labelUi.sort = t.value; savePrefs(); renderMain(true); }
+    else if (t.matches('[data-fav-sort]')) { fav.sort = t.value; savePrefs(); renderMain(true); }
   });
   search.addEventListener('keydown', (e) => {
     if(e.key==='Enter' && !e.isComposing && !ui.reorder) setQuery(search.value);
@@ -7753,8 +7832,7 @@ function bindEvents(root) {
     if (Date.now() - drag.droppedAt < 120) return; // 끌어 놓은 그 손짓이 만든 click 은 무시
     if (Date.now() - (ui.menuAt || 0) < 450) return; // 길게 눌러 메뉴를 연 그 손짓의 click 도 무시
     const t = e.target;
-    const menu = app.querySelector('.fm-menu');
-    if (!t.closest('.fm-menu-wrap')) menu.classList.remove('open');
+    if (t.closest('.fm-pane')) return; // 정리 도구는 스스로 처리한다
     const fmore = t.closest('[data-fmore]');
     if (fmore) {
       e.stopPropagation();
@@ -7769,21 +7847,22 @@ function bindEvents(root) {
     if(smart)return useSmart(+smart.dataset.smart);
     const term=t.closest('[data-term]');
     if(term)return setQuery(termsOf(ui.query).filter((_,i)=>i!==+term.dataset.term).join(' '));
-    const fsort = t.closest('[data-fsort]');
-    if (fsort) { ui.folderSort = fsort.dataset.fsort; renderMain(true); return; }
+    const task = t.closest('[data-task]');
+    if (task) { tidyFind(task.dataset.task)[4](); return; }
+    const to = t.closest('[data-to]');
+    if (to) { if (!to.disabled) moveTo(to.dataset.to); return; }
     const flab = t.closest('[data-flab]');
     if (flab) { ui.folderLabel = flab.dataset.flab; renderMain(true); return; }
     const act = t.closest('[data-act]');
     if (act && !act.disabled) {
-      if (act.closest('.fm-menu')) menu.classList.remove('open');
       ACTIONS[act.dataset.act]?.();
       return;
     }
     const disp = t.closest('[data-display]');
-    if (disp) { menu.classList.remove('open'); ui.display = disp.dataset.display; savePrefs(); renderChrome(); return; }
+    if (disp) { ui.display = disp.dataset.display; savePrefs(); renderChrome(); return; }
     const open = t.closest('[data-open]');
     if (open) { openView(open.dataset.open); return; }
-    const nav = t.closest('.fm-nav[data-view], .fm-ftile[data-view]');
+    const nav = t.closest('.fm-nav[data-view], .fm-ftile[data-view], .fm-qchip[data-view]');
     if (nav) { const inRail = !!nav.closest('.fm-rail'); openView(inRail && nav.dataset.view === ui.view && ui.view !== VIEW_ALL && !ui.query ? VIEW_ALL : nav.dataset.view); if (inRail) ui.app.querySelector(`.fm-rail [data-view="${CSS.escape(nav.dataset.view)}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); return; }
     const retry = t.closest('[data-retry]');
     if (retry) { rosterRetry([retry.dataset.retry]); return; }
@@ -7793,12 +7872,7 @@ function bindEvents(root) {
     if (star) { if (!ui.reorder) favToggleStar(star.dataset.star); return; }
     const tag = t.closest('[data-tag]');
     if (tag) { if (!ui.reorder) openLabelPicker([tag.dataset.tag]); return; }
-    const lsort = t.closest('[data-label-sort]');
-    if (lsort) { labelUi.sort = lsort.dataset.labelSort; savePrefs(); renderMain(true); return; }
     if (t.closest('[data-label-fold]')) { labelUi.fold = !labelUi.fold; renderRail(); ui.app.querySelector('.fm-rail [data-label-fold]:not([hidden])')?.focus({ preventScroll: true }); return; }
-    const sort = t.closest('[data-fav-sort]');
-    if (sort) { fav.sort = sort.dataset.favSort; savePrefs(); renderMain(true); return; }
-    if (t.closest('[data-fav-fold]')) { fav.fold = !fav.fold; savePrefs(); renderMain(true); return; }
     const loc = t.closest('[data-locate]');
     if (loc) { if (!ui.reorder) locateBot(loc.dataset.locate); return; }
     const card = t.closest('.fm-card');
@@ -7857,11 +7931,10 @@ function bindEvents(root) {
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k' && ui.app && !drag.active && !document.querySelector('.fm-modal-back')) { e.preventDefault(); openPalette(); return; }
       if (e.key !== 'Escape' || !ui.app || document.querySelector('.fm-modal-back') || drag.active) return;
-      const menu = ui.app.querySelector('.fm-menu');
-      if (menu.classList.contains('open')) menu.classList.remove('open');
-      else if (ui.pending) cancelPendingFolder();
+      if (ui.pending) cancelPendingFolder();
       else if (ui.selected.size) clearSelection();
-      else if (ui.view !== VIEW_ALL && !ui.reorder && e.target.tagName !== 'INPUT') openView(VIEW_ALL);
+      else if (ui.app.classList.contains('is-search')) clearSearch();
+      else if (ui.view !== VIEW_ALL && !ui.reorder && e.target.tagName !== 'INPUT') goBack();
     });
   }
 }
@@ -7905,10 +7978,11 @@ async function openManager() {
     ui.pending = null;
     ui.reorder = null;
     ui.query = '';
-    manage.target=''; manage.filter=''; manage.folded=false;
+    manage.filter = '';
+    Object.assign(tidy, { open: false, close: null, busy: false });
     ui.folderLabel=''; ui.folderSort='default';
     await matchHostColorScheme();
-    document.body.innerHTML = `<style>${APP_CSS}${FEATURE_CSS}${FAV_CSS}${PLUS_CSS}${REORG_CSS}${MANAGE_CSS}</style>${shellHtml()}`;
+    document.body.innerHTML = `<style>${APP_CSS}${FEATURE_CSS}${FAV_CSS}${PLUS_CSS}${REORG_CSS}${MANAGE_CSS}${TIDY_CSS}</style>${shellHtml()}`;
     ui.app = document.querySelector('.fm-app');
     saver.onBusy = (busy) => ui.app?.classList.toggle('is-busy', busy);
     bindEvents(document.querySelector('.fm-root'));
@@ -7917,7 +7991,7 @@ async function openManager() {
     // 폴더 재정리 분석이 도는 중이거나 끝났으면 위쪽 표시를 내리고 창 안에서 알린다.
     rzPillUpdate();
     if (rz.last?.unseen && !rz.run) { rz.last.unseen = false; toast(rzLastText(), { error: !!rz.last.failed, ms: 8000, action: { label: '열기', run: () => openReorg() } }); }
-    else if (rz.run) toast(`폴더 재정리 AI 분석 중 · ${rz.run.text}`, { ms: 5000, action: { label: '보기', run: () => openReorg() } });
+    else if (rz.run) toast(`AI 재정리 분석 중 · ${rz.run.text}`, { ms: 5000, action: { label: '보기', run: () => openReorg() } });
     clearSidebarMark(rootDoc); // 지난 '찾기' 강조는 새로 열면 지운다(그 사이 순서가 바뀌었을 수 있다)
     rosterStart(orderBotIds(ui.order)).then(() => { render(true); startLoadAllIfWanted(); }).catch((err) => toastError(err));
     // 예전 판이 customCSS에 남긴 그리드 블록은 여기서 옮긴다(db 권한을 이미 받은 시점).
@@ -7952,6 +8026,8 @@ function closeManager() {
   ui.cardObserver?.disconnect();
   ui.cardObserver = null;
   ui.app = null;
+  tidy.close?.(null);
+  tidyCountSoon.cancel();
   avatars.clear();
   document.body.innerHTML = '';
   Risuai.hideContainer();
@@ -7959,9 +8035,10 @@ function closeManager() {
 }
 
 // ── src/ui/drag.js ──
-// 순서 편집 모드의 끌어 옮기기. 마우스와 터치를 Pointer Events 하나로 처리한다.
-// 마우스는 5px 움직이면, 터치는 0.3초 길게 누르면 시작한다(그 전에 움직이면 스크롤로 둔다).
-// 화면 DOM을 직접 옮기지 않고 ui.reorder.layout 을 고친 뒤 다시 그린다.
+// 끌어 옮기기. 마우스와 터치를 Pointer Events 하나로 처리한다.
+// 마우스는 언제나 5px 움직이면 시작하고, 놓으면 바로 저장한다(되돌리기 가능).
+// 터치는 길게 누르기가 메뉴라서 순서 편집 중에만 0.3초 길게 눌러 끈다(그 전에 움직이면 스크롤로 둔다).
+// 순서 편집 중에는 ui.reorder.layout 만 고치고, 저장은 편집을 끝낼 때 한 번에 한다.
 
 const drag = {
   pending: null,
@@ -8054,27 +8131,34 @@ function horizontal(el) {
   return false;
 }
 
+// 봇 사이에 놓아 순서를 바꿀 수 있는 화면인가: 거르거나 정렬하지 않은 폴더 안·폴더 밖.
+function canOrderCards() {
+  return !!ui.reorder || (!ui.query && !ui.folderLabel && ui.folderSort === 'default' && (ui.view === ROOT || !!folderById(ui.view)));
+}
+
 function findTarget(x, y) {
   const hit = document.elementFromPoint(x, y);
   if (!hit || !ui.app.contains(hit)) return null;
   const a = drag.active;
   if (a.kind === 'folder') {
     const nav = hit.closest('.fm-nav[data-folder], .fm-ftile[data-folder]');
-    if (!nav || nav.dataset.folder === a.id) return null;
+    if (!nav || nav.dataset.folder === a.id || nav.closest('.fm-pins')) return null;
     const r = nav.getBoundingClientRect();
     const after = horizontal(nav) ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
     return { el: nav, mark: after ? 'fm-drop-after' : 'fm-drop-before', folder: nav.dataset.folder, after };
   }
   const card = hit.closest('.fm-card');
-  if (card && !a.ids.includes(card.dataset.id)) {
+  if (card && !a.ids.includes(card.dataset.id) && canOrderCards()) {
     const r = card.getBoundingClientRect();
     const after = horizontal(card) ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
     return { el: card, mark: after ? 'fm-drop-after' : 'fm-drop-before', container: card.dataset.container, ref: card.dataset.id, after };
   }
-  if (card) return null;
+  if (card && canOrderCards()) return null;
   const into = hit.closest('.fm-grid[data-container], [data-drop]');
-  if (into) return { el: into, mark: 'fm-drop-into', container: into.dataset.container || into.dataset.drop, ref: null };
-  return null;
+  const key = into && (into.dataset.container || into.dataset.drop);
+  const list = key === ROOT ? currentModel().root : folderById(key)?.data;
+  if (!list || (!ui.reorder && a.ids.every((id) => list.includes(id)))) return null;
+  return { el: into, mark: 'fm-drop-into', container: key, ref: null };
 }
 
 function updateTarget() {
@@ -8086,11 +8170,10 @@ function updateTarget() {
   if (dest) dest.textContent = destLabel(drag.target);
 }
 
-function applyDrop() {
+function applyDrop(layout) {
   const t = drag.target;
   const a = drag.active;
-  if (!t || !ui.reorder) return false;
-  const layout = ui.reorder.layout;
+  if (!t) return false;
   if (a.kind === 'folder') {
     const list = layout.folders;
     const from = list.findIndex((f) => f.id === a.id);
@@ -8112,13 +8195,31 @@ function applyDrop() {
   return true;
 }
 
+// 순서 편집이 아닐 때: 놓는 즉시 저장한다.
+async function dropNow(a, t) {
+  if (a.kind === 'bot' && !t.ref) { await moveTo(t.container, a.ids); return; }
+  const { folders, root } = currentModel();
+  const layout = { folders: folders.map((f) => ({ id: f.id, data: [...f.data] })), root: [...root] };
+  const before = JSON.stringify(layout);
+  const expect = JSON.stringify(ui.order);
+  drag.target = t;
+  drag.active = a;
+  const changed = applyDrop(layout);
+  drag.target = null;
+  drag.active = null;
+  if (!changed || JSON.stringify(layout) === before) return;
+  const label = a.kind === 'folder' ? `「${folderById(a.id)?.name || '폴더'}」 순서 바꿈` : a.ids.length === 1 ? `「${botName(a.ids[0]) || '봇'}」 순서 바꿈` : `${a.ids.length}개 순서 바꿈`;
+  await save(label, (o) => applyLayout(o, layout), { expect, after: () => { if (a.kind === 'bot') for (const id of a.ids) ui.selected.delete(id); } });
+}
+
 function endDrag(commit) {
   clearTimeout(drag.timer);
   cancelAnimationFrame(drag.raf);
   drag.timer = null;
   const wasActive = !!drag.active;
   let changed = false;
-  if (wasActive && commit) changed = applyDrop();
+  const now = wasActive && commit && !ui.reorder && drag.target ? [drag.active, drag.target] : null;
+  if (wasActive && commit && ui.reorder) changed = applyDrop(ui.reorder.layout);
   drag.ghost?.remove();
   drag.ghost = null;
   if (ui.app) {
@@ -8134,6 +8235,7 @@ function endDrag(commit) {
   drag.active = null;
   drag.target = null;
   drag.point = null;
+  if (now) dropNow(...now).catch(toastError);
 }
 
 // 화면 가장자리에 닿으면 스크롤한다.
@@ -8163,9 +8265,9 @@ function autoScrollLoop() {
 
 function bindDrag(root) {
   root.addEventListener('pointerdown', (e) => {
-    if (!ui.reorder || e.button > 0 || drag.active) return;
-    const el = e.target.closest('.fm-card, .fm-nav[data-folder], .fm-ftile[data-folder]');
-    if (!el || !ui.app.contains(el)) return;
+    if (e.button > 0 || drag.active || (!ui.reorder && (e.pointerType !== 'mouse' || ui.pending || ui.view === VIEW_TIDY))) return;
+    const el = e.target.closest('.fm-card, .fm-nav[data-folder]:not(.fm-to), .fm-ftile[data-folder]');
+    if (!el || !ui.app.contains(el) || e.target.closest('.fm-card button, .fm-ftile-more')) return;
     const kind = el.classList.contains('fm-card') ? 'bot' : 'folder';
     drag.pending = { el, kind, x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType !== 'mouse' };
     if (drag.pending.touch) {
@@ -8175,6 +8277,7 @@ function bindDrag(root) {
     }
   });
 
+  root.addEventListener('dragstart', (e) => e.preventDefault()); // 그림·버튼의 브라우저 기본 끌기를 막는다
   if (drag.bound) return;
   drag.bound = true;
   window.addEventListener('pointermove', (e) => {
@@ -8204,7 +8307,7 @@ function bindDrag(root) {
 }
 
 // ── src/ui/extras.js ──
-// Optional themes and move preview preserve the original home geometry and ordering. 즐겨찾기는 favorites.js.
+// 화면 테마. 즐겨찾기는 favorites.js.
 const PLUS_KEY='risuFolderMaster.extras';
 const plus={theme:'classic'};
 const PLUS_THEMES={
@@ -8216,7 +8319,7 @@ const PLUS_THEMES={
 const FEATURE_CSS=`
 :root[data-fm-theme=mint] body{color-scheme:light}
 :root[data-fm-theme=mint]{
-  --root-scrim:rgba(206,220,213,.88);--modal-scrim:rgba(16,38,34,.36);
+  --root-scrim:rgba(206,220,213,.7);--modal-scrim:rgba(16,38,34,.36);
   --bg:#f4f7f5;--panel:#ebf1ee;--surface:#ffffff;--surface-2:#e3ece7;--surface-3:#d6e4dd;
   --line:rgba(19,53,48,.10);--line-2:rgba(19,53,48,.17);--line-strong:rgba(19,53,48,.28);--shine:rgba(255,255,255,.85);
   --text:#132c29;--text-2:#2c4a46;--muted:#546e6a;--faint:#748b87;
@@ -8235,7 +8338,7 @@ const FEATURE_CSS=`
 }
 :root[data-fm-theme=blue] body{color-scheme:light}
 :root[data-fm-theme=blue]{
-  --root-scrim:rgba(205,217,232,.88);--modal-scrim:rgba(18,35,60,.36);
+  --root-scrim:rgba(205,217,232,.7);--modal-scrim:rgba(18,35,60,.36);
   --bg:#f3f6fb;--panel:#e9eff7;--surface:#ffffff;--surface-2:#dfe8f4;--surface-3:#d2e0f1;
   --line:rgba(22,47,82,.10);--line-2:rgba(22,47,82,.17);--line-strong:rgba(22,47,82,.28);--shine:rgba(255,255,255,.85);
   --text:#152842;--text-2:#304765;--muted:#546b88;--faint:#768ba3;
@@ -8254,7 +8357,7 @@ const FEATURE_CSS=`
 }
 :root[data-fm-theme=ocean] body{color-scheme:dark}
 :root[data-fm-theme=ocean]{
-  --root-scrim:rgba(5,12,16,.78);--modal-scrim:rgba(4,10,14,.68);
+  --root-scrim:rgba(5,12,16,.7);--modal-scrim:rgba(4,10,14,.68);
   --bg:#0c171c;--panel:#101e24;--surface:#15262e;--surface-2:#1c323c;--surface-3:#24404d;
   --line:rgba(180,235,225,.085);--line-2:rgba(180,235,225,.15);--line-strong:rgba(180,235,225,.24);--shine:rgba(190,245,235,.06);
   --text:#eff7f6;--text-2:#c5d9d7;--muted:#8ea9ab;--faint:#648185;
@@ -8278,17 +8381,12 @@ const FEATURE_CSS=`
 .fm-plus-swatch{display:grid;grid-template-columns:18px 1fr;gap:4px;height:40px;padding:5px;border-radius:8px;margin-bottom:8px;background:var(--swatch-bg);box-shadow:inset 0 0 0 1px rgba(128,140,150,.28)}
 .fm-plus-swatch i{display:block;border-radius:4px;background:var(--swatch)}
 .fm-plus-swatch b{display:block;border-radius:4px;background:var(--swatch-panel)}
-.fm-plus-preview{border:1px solid var(--line-2);border-radius:11px;padding:12px 13px;margin-top:12px;background:var(--surface);font-size:12px;line-height:1.65;color:var(--text-2)}
-.fm-plus-preview b{color:var(--accent-2)}.fm-pick.plus-target{background:var(--accent-bg);box-shadow:inset 0 0 0 1px var(--accent)}
 @media(max-width:700px){.fm-plus-themes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;
 function plusApplyTheme(theme){plus.theme=Object.hasOwn(PLUS_THEMES,theme)?theme:'classic';document.documentElement.dataset.fmTheme=plus.theme}
 async function plusPersist(){try{const old=await ui.prefs?.getItem(PLUS_KEY);await ui.prefs?.setItem(PLUS_KEY,{...(old&&typeof old==='object'?old:{}),theme:plus.theme})}catch{toast('추가 옵션을 저장하지 못했습니다',{error:true})}}
 const plusLoadPrefs=loadPrefs;loadPrefs=async function(){await plusLoadPrefs();try{const s=await ui.prefs?.getItem(PLUS_KEY);plusApplyTheme(s?.theme||'classic')}catch{plusApplyTheme('classic')}};
 function plusThemesHtml(){return `<span class="fm-label">화면 테마</span><div class="fm-plus-themes" role="group" aria-label="화면 테마">${Object.entries(PLUS_THEMES).map(([id,t])=>`<button class="fm-plus-theme ${plus.theme===id?'on':''}" data-theme="${id}" aria-pressed="${plus.theme===id}"><span class="fm-plus-swatch" style="--swatch:${t.swatch};--swatch-bg:${t.bg};--swatch-panel:${t.panel}"><i></i><b></b></span>${t.label}</button>`).join('')}</div><p class="fm-note">선택해 미리 본 뒤 저장하세요. 취소하면 이전 테마로 돌아갑니다.</p>`}
-
-// Destination selection now previews the effect; the existing saver still performs the move.
-const plusPickFolder=pickFolder;pickFolder=function(title,{mode='move',ids=[]}={}){if(mode!=='move')return plusPickFolder(title,{mode,ids});const {folders}=currentModel();let target=null;return openModal(`<h3 id="fm-dialog-title">${esc(title)}</h3><label class="fm-search fm-pick-search">${icon('search')}<input type="search" placeholder="옮길 폴더 검색" aria-label="폴더 검색"></label><div class="fm-picker">${folders.map(f=>`<button class="fm-nav fm-pick" data-pick="${esc(f.id)}" data-name="${esc(f.name.toLowerCase())}" ${ids.every(id=>f.data.includes(id))?'disabled':''}>${folderThumb(f,'rail')}<span class="fm-nav-name">${esc(f.name)}</span><span class="fm-nav-count">${ids.every(id=>f.data.includes(id))?'현재 위치':f.data.length}</span></button>`).join('')}<div class="fm-empty fm-pick-none" hidden>맞는 폴더가 없습니다</div></div><div class="fm-plus-preview" aria-live="polite">폴더를 고르면 이동 전후 개수를 보여드립니다.</div><button class="fm-nav fm-pick-new" data-new><span class="fm-thumb plain">${icon('plus')}</span><span class="fm-nav-name">새 폴더 만들기</span></button><div class="fm-modal-actions"><button class="fm-btn" data-x>취소</button><button class="fm-btn primary" data-confirm-move disabled>이동하기</button></div>`,(modal,close)=>{modal.querySelector('[data-x]').onclick=()=>close(null);modal.querySelector('[data-new]').onclick=()=>close('__new__');modal.querySelector('[data-confirm-move]').onclick=()=>target&&allowEmpty(modal)&&close(target);modal.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{target=b.dataset.pick;const f=folderById(target);const moving=ids.filter(id=>!f.data.includes(id)).length;modal.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('plus-target',x===b));const sources=new Map();for(const id of ids){const from=folders.find(f=>f.data.includes(id))?.name||'폴더 밖';sources.set(from,(sources.get(from)||0)+1)}modal.querySelector('.fm-plus-preview').innerHTML=`<div>${[...sources].map(([n,c])=>`${esc(n)} ${c}개`).join(' · ')} → <b>${esc(f.name)}</b></div><div>${moving}개 이동 · <b>${f.data.length}개 → ${f.data.length+moving}개</b>${ids.length-moving?` · 이미 들어 있는 ${ids.length-moving}개 유지`:''}</div>${moveDetail(ids.filter(id=>!f.data.includes(id)),target)}`;const confirm=modal.querySelector('[data-confirm-move]');confirm.disabled=!moving;confirm.textContent=`${moving}개 이동하기`});const input=modal.querySelector('input');input.oninput=()=>{let n=0;modal.querySelectorAll('.fm-pick').forEach(b=>{b.hidden=!b.dataset.name.includes(input.value.trim().toLowerCase());if(!b.hidden)n++});modal.querySelector('.fm-pick-none').hidden=!!n};setTimeout(()=>input.focus(),0);modal.querySelectorAll('[data-src]').forEach(async el=>{const src=await avatars.load(el.dataset.src);if(src&&el.isConnected){const img=document.createElement('img');img.src=src;img.alt='';el.replaceChildren(img)}})})};
 
 // ── src/main.js ──
 // 시작: 메뉴 등록 + 사이드바 그리드 복원.

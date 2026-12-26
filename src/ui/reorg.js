@@ -296,7 +296,7 @@ function reorgMini(id) {
   return miniBot(id).replace('class="fm-minibot"', `class="fm-minibot" title="${esc(reorgBotTitle(id))}"`);
 }
 
-async function openReorg({ folderId = null } = {}) {
+const openReorg = tidyTool('reorg', async ({ folderId = null } = {}) => {
   await reorgLoad();
   if (rz.last) rz.last.unseen = false;
   const st = {
@@ -395,7 +395,7 @@ async function openReorg({ folderId = null } = {}) {
   if (srcFolder()) scopes.push(['folder', `「${srcFolder().name || '폴더'}」 나누기`]);
 
   const act = await openModal(
-    `<h3 id="fm-dialog-title">${icon('sparkle')} 폴더 재정리</h3>
+    `<h3 id="fm-dialog-title">${icon('sparkle')} AI 재정리</h3>
      <p class="fm-desc">AI가 봇 소개를 읽고 시리즈·원작·형식·배경 장르를 붙입니다. 그 분류로 폴더를 새로 만들거나 기존 폴더를 바꿉니다. 적용 전 바뀌는 내용을 보여 주고, 적용한 뒤에는 「되돌리기」나 「배치 기록」으로 돌아갈 수 있습니다.</p>
      <div class="fm-rz-line"><span>범위</span>${seg('rz-scope', scopes, st.scope)}</div>
      <div class="fm-rz-sec"><h4>1. 봇 분석</h4><div data-rz-an></div><p class="fm-rz-priv">분석하면 봇 이름·제작자·태그와 소개·설명 앞부분이 지금 RisuAI에 설정된 모델 API로 보내집니다. 분류 결과는 이 기기에만 저장합니다.</p></div>
@@ -464,6 +464,7 @@ async function openReorg({ folderId = null } = {}) {
       modal.querySelector('[data-ok]').onclick = () => close({ apply: true });
       sync();
     },
+    { tool: true },
   );
   if (!act?.apply) return;
   const picked = st.picked ? new Set(st.picked) : null;
@@ -479,7 +480,7 @@ async function openReorg({ folderId = null } = {}) {
     return res.order;
   });
   if (skipped) toast(`그 사이 지워진 폴더 ${skipped}개에 넣을 묶음은 건너뛰었습니다`, { error: true, ms: 5000 });
-}
+});
 
 const REORG_CSS = `
 /* 폴더 재정리 */

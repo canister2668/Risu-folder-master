@@ -2,6 +2,7 @@
 const { chromium } = require('/volume2/risu/itemx-plugin/node_modules/playwright');
 const fs = require('node:fs');
 const path = require('node:path');
+const nav = require('./nav.cjs');
 const assert = require('node:assert/strict');
 const SC = 'risu-folder-master-favorites';
 (async () => {
@@ -15,7 +16,7 @@ const SC = 'risu-folder-master-favorites';
       for (const file of ['mock-risuai.js', '../dist/risu-folder-master.plugin.js']) await page.addScriptTag({ content: fs.readFileSync(path.join(__dirname, file), 'utf8') });
       await page.waitForFunction(() => window.__open && window.__unload);
       await page.evaluate(() => window.__open());
-      await page.waitForSelector('.fm-card:not(.loading)');
+      await page.waitForSelector('.fm-ftile, .fm-card'); await nav.root(page);
       await page.waitForTimeout(600);
     };
     const order = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__db.characterOrder)));
@@ -38,17 +39,18 @@ const SC = 'risu-folder-master-favorites';
     assert.equal(await page.evaluate(() => window.__rootStyles.some((s) => s['x-id'] === 'risu-folder-master-favorites-guard' && /user-drag:none/.test(s.html))), true, 'sidebar drag guard injected');
     // 관리 화면에는 바로가기 폴더가 폴더로 안 나온다
     await page.click('[data-act="back"]');
-    assert.equal(await page.locator('.fm-folders .fm-ftile').count(), 3);
+    assert.equal(await page.locator('.fm-folders .fm-ftile[data-folder]').count(), 3);
+    await nav.root(page);
     // 별표 추가 → 사이드바 폴더에도
     await page.hover('.fm-grid[data-container="__root__"] .fm-card[data-id="c10"]'); await page.click('.fm-grid[data-container="__root__"] .fm-card[data-id="c10"] [data-more]'); await page.click('.fm-ctx [data-a="star"]'); await page.waitForTimeout(500);
     assert.deepEqual((await order())[0].data, ['c12', 'c21', 'c10']);
     // 폴더 마스터의 일반 저장도 바로가기 폴더를 지키고, 겹침으로 보지 않는다
-    await page.click('.fm-grid[data-container="__root__"] .fm-card[data-id="c13"]'); await page.click('[data-act="move"]'); await page.click('[data-pick="f-abydos"]'); await page.click('[data-confirm-move]'); await page.waitForTimeout(900);
+    await page.click('.fm-grid[data-container="__root__"] .fm-card[data-id="c13"]'); await page.click('.fm-to[data-to="f-abydos"]'); await page.waitForTimeout(900);
     o = await order();
     assert.equal(o[0].id, SC); assert.ok(o.find((x) => x.id === 'f-abydos').data.includes('c13'));
-    await page.click('[data-act="menu"]'); await page.click('[data-act="check"]'); await page.waitForTimeout(500);
+    await nav.tool(page, 'check'); await page.waitForTimeout(300);
     assert.equal(await page.locator('.fm-modal [data-fix="dups"]').count(), 0, 'reference folder is not reported as duplicates');
-    await page.keyboard.press('Escape');
+    await nav.root(page);
     // 해적판처럼 저장이 늦게 반영돼도 빠르게 누른 별표가 서로 덮어쓰지 않는다
     await page.evaluate(() => { window.__storeLag = 1500; });
     for (const id of ['c11', 'c14']) { await page.hover(`.fm-grid[data-container="__root__"] .fm-card[data-id="${id}"]`); await page.click(`.fm-grid[data-container="__root__"] .fm-card[data-id="${id}"] [data-more]`); await page.click('.fm-ctx [data-a="star"]'); await page.waitForTimeout(150); }
@@ -92,13 +94,13 @@ const SC = 'risu-folder-master-favorites';
     await page.click('.fm-rail [data-view="__favorites__"]', { button: 'right' }); await page.waitForTimeout(600);
     await page.click('.fm-ctx [data-a="fav-rename"]'); await page.fill('.fm-modal input', '최애'); await page.click('.fm-modal [data-ok]'); await page.waitForTimeout(800);
     assert.equal((await order())[0].name, '최애');
-    await page.click('.fm-nav[data-view="__all__"]'); await page.click('.fm-rail [data-view="__favorites__"]');
+    await nav.root(page); await page.click('.fm-rail [data-view="__favorites__"]');
     await page.click('[data-act="fav-folder-toggle"]'); await page.waitForTimeout(600);
     assert.ok(!(await order()).some((x) => x && x.id === SC), 'turning off removes it');
     // 즐겨찾기 화면 스위치 표시
     assert.equal(await page.locator('[data-act="fav-folder-toggle"][role="switch"]').getAttribute('aria-checked'), 'false');
     // 설정 창 토글: 저장해야 적용, 취소하면 그대로
-    const settings = async () => { await page.click('[data-act="menu"]'); await page.click('[data-act="settings"]'); };
+    const settings = () => nav.settings(page);
     await settings(); await page.click('[data-tab="side"]'); await page.click('[data-sw="fav"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
     assert.ok(!(await order()).some((x) => x && x.id === SC), 'settings toggle + cancel: nothing written');
     await settings(); await page.click('[data-tab="side"]'); await page.click('[data-sw="fav"]'); await page.click('.fm-modal [data-ok]'); await page.waitForTimeout(900);

@@ -21,7 +21,7 @@ const openFM = async (p) => { await p.click('.rs-sidebar-toggle-button'); await 
     const folder = order.find((x) => typeof x === 'object');
     const stars = [folder.data[1], rootIds.at(-1)];
     let F = await openFM(p); await p.waitForTimeout(1500);
-    await F.click('.fm-nav[data-view="__all__"]'); await p.waitForTimeout(300);
+    await F.evaluate(() => document.querySelector('.fm-app:not(.is-home) .fm-back')?.click()); await p.waitForTimeout(300);
     // 별표 2개(폴더 안 1, 폴더 밖 1)
     await F.click(`.fm-nav[data-view="${folder.id}"]`); await p.waitForTimeout(800);
     await F.hover(`.fm-card[data-id="${stars[0]}"]`); await F.click(`.fm-card[data-id="${stars[0]}"] [data-more]`); await F.click('.fm-ctx [data-a="star"]'); await p.waitForTimeout(600);
@@ -55,7 +55,7 @@ const openFM = async (p) => { await p.click('.rs-sidebar-toggle-button'); await 
     o = (await seed2.evaluate(async () => window.__fmDb(['characterOrder']))).characterOrder;
     ok(o[0].name === '⭐ 즐겨찾기', 'sidebar rename reverted', o[0].name);
     // 끄기 → 지움
-    await F.click('.fm-nav[data-view="__all__"]'); await p.waitForTimeout(300);
+    await F.evaluate(() => document.querySelector('.fm-app:not(.is-home) .fm-back')?.click()); await p.waitForTimeout(300);
     await F.click('.fm-nav[data-view="__favorites__"]'); await p.waitForTimeout(500);
     await F.click('[data-act="fav-folder-toggle"]'); await p.waitForTimeout(2500);
     o = (await seed2.evaluate(async () => window.__fmDb(['characterOrder']))).characterOrder;

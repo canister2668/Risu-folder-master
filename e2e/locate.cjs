@@ -2,7 +2,7 @@
 const L = require('./lib.cjs');
 const res = []; const ok = (c, m, x) => { res.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m + (x !== undefined ? ' :: ' + JSON.stringify(x).slice(0, 220) : '')); };
 const fm = async (p) => { for (let i = 0; i < 60; i++) { for (const f of p.frames()) { if (f === p.mainFrame()) continue; try { if (await f.evaluate(() => !!document.querySelector('.fm-app'))) return f; } catch {} } await p.waitForTimeout(200); } return null; };
-const openFM = async (p) => { await p.click('.rs-sidebar-toggle-button'); await p.waitForTimeout(600); await p.locator('.rs-sidebar-menu-popover button:has(svg[fill="#8ea2ff"])').first().click(); const F = await fm(p); await F.click('.fm-nav[data-view="__all__"]'); await p.waitForTimeout(300); return F; };
+const openFM = async (p) => { await p.click('.rs-sidebar-toggle-button'); await p.waitForTimeout(600); await p.locator('.rs-sidebar-menu-popover button:has(svg[fill="#8ea2ff"])').first().click(); const F = await fm(p); await F.evaluate(() => document.querySelector('.fm-app:not(.is-home) .fm-back')?.click()); await p.waitForTimeout(300); return F; };
 const marked = (p) => p.evaluate(() => { const els = [...document.querySelectorAll('[x-fm-locate]')].filter((e) => e.getAttribute('x-fm-locate') !== '0'); const s = [...document.querySelectorAll('style')].find((x) => x.getAttribute('x-id') === 'folder-master-locate'); return { n: els.length, outline: els[0] ? getComputedStyle(els[0]).outlineStyle : null, css: s ? s.textContent.length : 0 }; });
 const fmHidden = (p) => p.evaluate(() => [...document.querySelectorAll('iframe')].every((f) => f.style.display === 'none' || !f.offsetParent || f.style.display === ''));
 (async () => {

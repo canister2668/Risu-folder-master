@@ -11,7 +11,7 @@ const FAV_HOME_MAX = 12;
 const FAV_POLL_MS = 4000;
 const SHORTCUT_GUARD_XID = 'risu-folder-master-favorites-guard';
 const PLUGIN_NAME = 'risu_folder_master';
-const fav = { stars: [], pins: [], folder: favFolderNorm(null), sort: 'added', fold: false };
+const fav = { stars: [], pins: [], folder: favFolderNorm(null), sort: 'added' };
 let favQueue = Promise.resolve();
 let favPollTimer = null;
 let favPollIdle = false;
@@ -265,10 +265,11 @@ function favRailHtml(model, nav) {
 }
 
 function favHeadHtml() {
-  const n = favStarIds().length;
-  const sorts = FAV_SORTS.map(([k, t]) => `<button data-fav-sort="${k}" class="${fav.sort === k ? 'on' : ''}" aria-pressed="${fav.sort === k}">${t}</button>`).join('');
-  return `${backButton(favIconHtml())}<div class="fm-head-text" data-fav-menu><h2>즐겨찾는 봇</h2><p>${n}개 · 원래 폴더 위치는 그대로입니다</p></div>
-    <div class="fm-head-actions"><div class="fm-fav-sort" role="group" aria-label="정렬">${sorts}</div>${ui.reorder ? '' : `<button class="fm-btn" data-act="select-all">${icon('select')}<span class="fm-text">전체 선택</span></button>`}</div>`;
+  return titleHtml(favIconHtml(), '즐겨찾는 봇', `${favStarIds().length}개 · 원래 폴더 위치는 그대로`, 'data-fav-menu');
+}
+
+function favBar() {
+  return [sortSelect('data-fav-sort', FAV_SORTS, fav.sort), selectButtons() + displaySeg()];
 }
 
 // 켜기·끄기 스위치. 누르면 바로 바뀐다(확인창 없음).
@@ -312,22 +313,6 @@ function favFolderToggle() {
   return shortcutToggle(!fav.folder.on);
 }
 
-// 첫 화면 맨 위: 고정한 폴더 + 별표한 봇(최대 12개).
-function favHomeHtml(model) {
-  if (ui.reorder) return '';
-  const pins = favPinnedFolders(model);
-  const stars = favStarIds();
-  if (!pins.length && !stars.length) return '';
-  const more = `<button data-open="${VIEW_STARS}">모두 보기${stars.length > FAV_HOME_MAX ? ` ${stars.length}` : ''}</button>`;
-  let html = `<section class="fm-section fm-fav-home"><div class="fm-section-head" data-fav-menu title="오른쪽 클릭(길게 누르기): 그림·이름·사이드바 폴더"><span class="fm-fav-ic">${icon('star')}</span><h3>즐겨찾기</h3><span>${pins.length + stars.length}</span>
-    <button data-fav-fold aria-expanded="${!fav.fold}">${fav.fold ? '펼치기' : '접기'}</button>${more}</div>`;
-  if (!fav.fold) {
-    if (pins.length) html += `<div class="fm-folders">${pins.map(folderTileHtml).join('')}</div>`;
-    if (stars.length) html += gridHtml(stars.slice(0, FAV_HOME_MAX), VIEW_STARS, '', false);
-  }
-  return html + '</section>';
-}
-
 // 첫 화면 검색: 별표한 봇 중 맞는 것을 맨 위에.
 function favSearchHtml() {
   const hits = favStarIds().filter(matches);
@@ -347,8 +332,6 @@ const FAV_CSS = `
 .fm-fav-ic .fm-i{fill:currentColor}
 .fm-section-head .fm-fav-ic .fm-i{width:14px;height:14px}
 .fm-section-head button+button{margin-left:0}
-.fm-fav-home{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:18px}
-.fm-fav-home .fm-folders{margin-bottom:10px}
 .fm-fav-pin{position:absolute;top:6px;left:6px;width:18px;height:18px;border-radius:6px;display:grid;place-items:center;background:var(--gold-bg);color:var(--gold)}.fm-fav-pin .fm-i{width:11px;height:11px;fill:currentColor}
 .fm-fav-sort{display:inline-flex;padding:2px;gap:2px;border-radius:9px;background:var(--bg);border:1px solid var(--line)}
 .fm-fav-sort button{font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:7px;color:var(--muted);white-space:nowrap;transition:background-color .12s,color .12s}

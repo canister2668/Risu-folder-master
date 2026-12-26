@@ -2,6 +2,7 @@
 const { chromium } = require('/volume2/risu/itemx-plugin/node_modules/playwright');
 const fs = require('node:fs');
 const path = require('node:path');
+const nav = require('./nav.cjs');
 const results = [];
 const ok = (c, m, x) => { results.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m + (x !== undefined ? ' :: ' + JSON.stringify(x).slice(0, 300) : '')); };
 const shot = (p, n) => p.screenshot({ path: path.join(__dirname, 'shots', 'plus-' + n + '.png') });
@@ -27,14 +28,15 @@ const extra = () => [
     for (const file of ['mock-risuai.js', '../dist/risu-folder-master.plugin.js']) await page.addScriptTag({ content: fs.readFileSync(path.join(__dirname, file), 'utf8') });
     await page.waitForFunction(() => window.__open);
     await page.evaluate(() => window.__open());
-    await page.waitForSelector('.fm-card:not(.loading)');
-    await page.waitForTimeout(700);
+    await nav.root(page);
+    await page.waitForTimeout(500);
     return page;
   };
   const order = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.__db.characterOrder)));
   const store = (p, k) => p.evaluate((key) => window.__store.get(key), k);
-  const menu = async (p, act) => { await p.click('[data-act="menu"]'); await p.click(`.fm-menu [data-act="${act}"]`); await p.waitForTimeout(250); };
-  const home = async (p) => { await p.click('.fm-rail [data-view="__all__"]'); await p.waitForTimeout(250); };
+  const menu = (p, act) => (act === 'settings' ? nav.settings(p) : nav.tool(p, act));
+  const home = nav.root;
+  const unfold = async (p) => { if (await p.locator('.fm-rail .fm-rail-fold[aria-expanded="false"]').count()) { await p.click('.fm-rail .fm-rail-fold'); await p.waitForTimeout(200); } };
 
   try {
     const tpl = {};
@@ -43,8 +45,11 @@ const extra = () => [
     const p = await boot({ width: 1280, height: 860 }, { tpl, cur: 12 });
     const original = await order(p);
 
-    // ── ⑤ 보관함 띠 (오래된 봇 5개)
-    ok(await p.isVisible('.fm-arch-banner'), 'archive banner shows for 5 old bots', await p.locator('.fm-arch-banner b').innerText().catch(() => ''));
+    // ── ⑤ 정리 센터 숫자 (오래된 봇 5개, 중복 1묶음 …)
+    await p.click('[data-act="tidy"]'); await p.waitForTimeout(400);
+    const counts = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.fm-tasks [data-n]')].map((e) => [e.dataset.n, e.textContent])));
+    ok(counts.archive === '5' && counts.dups === '1' && counts.check === '1' && await p.isVisible('[data-tidy-badge]'), 'tidy center counts what needs a look', counts);
+    await nav.root(p);
     await shot(p, 'home');
 
     // ── ⑧ 라벨 칸은 처음엔 접혀 있다 → 펼치기
@@ -76,7 +81,7 @@ const extra = () => [
     // 펼친 채로 닫았다 다시 열어도 접힌 상태로 시작한다
     await p.click('.fm-rail .fm-rail-fold'); await p.waitForTimeout(200);
     await p.click('[data-act="close"]'); await p.waitForTimeout(300);
-    await p.evaluate(() => window.__open()); await p.waitForSelector('.fm-rail .fm-rail-fold');
+    await p.evaluate(() => window.__open()); await p.waitForSelector('.fm-ftile, .fm-card'); await nav.root(p);
     ok(await p.getAttribute('.fm-rail .fm-rail-fold', 'aria-expanded') === 'false', 'reopening starts folded');
     await p.click('.fm-rail .fm-rail-fold'); await p.waitForTimeout(200);
     // 「진행 중」은 하나만
@@ -104,6 +109,7 @@ const extra = () => [
     await menu(p, 'wizard'); await p.waitForSelector('.fm-wz');
     ok(true, 'wizard reopened');
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    await nav.root(p);
     await p.click('.fm-rail [data-act="label-new"]'); await p.waitForSelector('.fm-lab-name');
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
     ok(await p.locator('.fm-modal').count() === 0, 'single modal closes with Esc');
@@ -144,20 +150,19 @@ const extra = () => [
     ok(await p.evaluate(() => window.__calls.includes('hide')), 'manager closes after pulling out');
     await p.evaluate(() => window.__open()); await p.waitForSelector('.fm-clean-banner');
     ok(/남은 봇 1개/.test(await p.textContent('.fm-clean-banner')), 'home banner shows cleanup in progress');
-    await p.click('.fm-clean-banner [data-act="cleanup-end"]'); await p.waitForTimeout(800);
+    await p.click('.fm-clean-banner [data-act="cleanup-end"]'); await p.waitForTimeout(800); await nav.root(p);
     ok(!(await order(p)).some((x) => x.id === 'risu-folder-master-cleanup'), 'cleanup end button removes the folder');
     if (await p.locator('.fm-rail .fm-rail-fold[aria-expanded="false"]').count()) { await p.click('.fm-rail .fm-rail-fold'); await p.waitForTimeout(200); }
 
     // ── ⑤ 보관함 옮기기
-    await home(p);
-    await p.click('.fm-arch-banner [data-act="archive"]');
+    await menu(p, 'archive');
     await p.waitForSelector('.fm-arch-row');
     await shot(p, 'archive');
     ok(await p.locator('.fm-arch-row').count() === 5, 'archive modal lists 5 old bots', await p.locator('.fm-arch-row').count());
     await p.click('.fm-modal [data-ok]'); await p.waitForTimeout(700);
     o = await order(p);
     ok(o.find((x) => x.id === arc.id).data.length === 6, 'old bots moved into existing archive folder');
-    ok(!(await p.isVisible('.fm-arch-banner')), 'banner gone after archiving');
+    ok(await p.textContent('.fm-tasks [data-n="archive"]') === '없음', 'archive count cleared after archiving');
 
     // ── ③ 배치 기록 → 처음 기록으로
     await menu(p, 'snapshots');
@@ -166,7 +171,7 @@ const extra = () => [
     const n = await p.locator('.fm-snap').count();
     ok(n >= 5, 'snapshot entries recorded', n);
     await p.locator('.fm-snap').last().locator('[data-snap-go]').click();
-    await p.click('.fm-modal [data-ok]'); await p.waitForTimeout(700);
+    await p.click('.fm-modal-back [data-ok]'); await p.waitForTimeout(700);
     ok(JSON.stringify(await order(p)) === JSON.stringify(original), 'restore first snapshot gives the original order');
     await p.click('.fm-toast button'); await p.waitForTimeout(700);
     ok((await order(p)).some((x) => x.id === arc.id), 'restore can be undone');
@@ -216,6 +221,7 @@ const extra = () => [
     ok(o[0].data[0] === 'c13', 'switching bots updates recent folder', o[0].data.slice(0, 3));
     ok(await p.locator('.fm-folders .fm-ftile[data-folder="risu-folder-master-recent"]').count() === 0, 'recent folder is not shown as a normal folder');
     // 라벨 폴더(오른쪽 클릭)
+    await nav.root(p); await unfold(p);
     await p.locator('.fm-rail .fm-nav[data-label="l-play"]').click({ button: 'right' });
     await p.click('.fm-ctx [data-a="label-sidebar"]'); await p.waitForTimeout(900);
     o = await order(p);
@@ -251,11 +257,11 @@ const extra = () => [
 
     // ── 휴대폰
     const m = await boot({ width: 390, height: 800 });
-    await m.click('[data-act="menu"]'); await m.click('.fm-menu [data-act="palette"]'); await m.waitForSelector('.fm-palette');
+    await nav.more(m, 'palette'); await m.waitForSelector('.fm-palette');
     ok(await m.evaluate(() => document.querySelector('.fm-modal').getBoundingClientRect().right <= innerWidth + 1), 'mobile palette fits');
     await shot(m, 'mobile-palette');
     await m.keyboard.press('Escape');
-    await m.click('[data-act="menu"]'); await m.click('.fm-menu [data-act="dups"]'); await m.waitForSelector('.fm-dupe');
+    await m.click('[data-task="dups"]'); await m.waitForSelector('.fm-dupe');
     ok(await m.evaluate(() => document.querySelector('.fm-modal').scrollWidth <= document.querySelector('.fm-modal').clientWidth + 1), 'mobile duplicates fits width');
     await shot(m, 'mobile-dups');
 

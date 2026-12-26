@@ -99,8 +99,6 @@ function labelRailHtml(nav) {
     ? `<span class="fm-dot-strip" aria-hidden="true">${defs.slice(0, 4).map((d) => `<i style="background:${labelHex(d)}"></i>`).join('')}</span>`
     : '';
   let html = `<div class="fm-rail-label fm-lbl-head"><button class="fm-rail-fold${fold ? ' folded' : ''}" ${toggle}>${icon('down')}<span>내 라벨</span>${dotStrip}${fold ? `<i>${defs.length}</i>` : ''}</button><button class="fm-rail-add" data-act="label-new" title="새 라벨" aria-label="새 라벨">${icon('plus')}</button></div>`
-    // 휴대폰은 칸 제목이 안 보이므로 접기 칩을 따로 둔다.
-    + `<button class="fm-nav fm-mob fm-lbl-chip${fold ? ' folded' : ''}" ${toggle}><span class="fm-thumb plain">${icon('tag')}</span><span class="fm-nav-name">라벨</span><span class="fm-nav-count">${fold ? '펼치기' : '접기'}</span></button>`
     + rows.join('');
   if (!fold) html += `<div class="fm-rail-label"><span>자동</span></div>`;
   if (shown(VIEW_LABEL + LABEL_NEW)) html += nav(`data-view="${VIEW_LABEL}${LABEL_NEW}"`, '<span class="fm-thumb plain fm-lbl-dot">🆕</span>', '새로 받음', fresh, ui.view === VIEW_LABEL + LABEL_NEW ? ' on' : '');
@@ -111,12 +109,13 @@ function labelHeadHtml() {
   const lid = ui.view.slice(VIEW_LABEL.length);
   const d = lid === LABEL_NEW ? { name: '새로 받음', emoji: '🆕', color: 'default' } : labelDef(lid);
   const n = labelBotIds(lid).length;
-  const sorts = [['recent', '최근 대화순'], ['order', '목록 순']].map(([k, t]) => `<button data-label-sort="${k}" class="${labelUi.sort === k ? 'on' : ''}" aria-pressed="${labelUi.sort === k}">${t}</button>`).join('');
-  const sub = lid === LABEL_NEW ? `${n}개 · 받은 지 7일 안 됐고 아직 대화하지 않은 봇(이 기기 기준)` : `${n}개 · 여러 폴더에 걸쳐 있어도 모아 봅니다`;
-  return `${backButton(labelDot(d))}<div class="fm-head-text" ${lid === LABEL_NEW ? '' : `data-label="${esc(lid)}"`}><h2>${esc(labelText(d))}</h2><p>${esc(sub)}</p></div>
-    <div class="fm-head-actions"><div class="fm-fav-sort" role="group" aria-label="정렬">${sorts}</div>
-    ${lid === LABEL_NEW ? '' : `<button class="fm-btn" data-act="label-edit">${icon('edit')}<span class="fm-text">라벨 편집</span></button>`}
-    <button class="fm-btn" data-act="select-all">${icon('select')}<span class="fm-text">전체 선택</span></button></div>`;
+  const sub = lid === LABEL_NEW ? `${n}개 · 받은 지 7일 안 됐고 아직 대화하지 않은 봇` : `${n}개 · 여러 폴더의 봇을 모아 봅니다`;
+  return titleHtml(labelDot(d), labelText(d), sub, lid === LABEL_NEW ? '' : `data-label="${esc(lid)}"`);
+}
+
+function labelBar() {
+  const edit = ui.view === VIEW_LABEL + LABEL_NEW ? '' : barBtn('label-edit', 'edit', '라벨 편집');
+  return [sortSelect('data-label-sort', [['recent', '최근 대화순'], ['order', '목록 순']], labelUi.sort), selectButtons() + edit + displaySeg()];
 }
 
 function labelViewHtml() {
