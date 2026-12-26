@@ -28,7 +28,8 @@ const order = (p) => p.evaluate(() => window.__db.characterOrder.map((x) => (typ
   ok(await p.evaluate(() => document.querySelectorAll('.fm-ftile[data-folder]').length === 3 && !document.querySelector('.fm-card') && document.querySelector('.fm-qchip[data-view="__root__"] b').textContent === '6'), 'home shows folder tiles, loose bots behind a counted chip');
   await nav.root(p); await p.waitForTimeout(300);
   ok(await p.evaluate(() => document.querySelectorAll('.fm-av img').length) >= 4, 'avatars lazy-loaded');
-  ok(await p.evaluate(() => Math.max(...[...document.querySelectorAll('.fm-card')].map((c) => c.getBoundingClientRect().height))) <= 50, 'bot cards are compact', await p.evaluate(() => document.querySelector('.fm-card').getBoundingClientRect().height));
+  await p.click('[data-display="tiles"]');
+  ok(await p.evaluate(() => Math.max(...[...document.querySelectorAll('.fm-card')].map((c) => c.getBoundingClientRect().height))) <= 50, 'small-tile bot cards are compact', await p.evaluate(() => document.querySelector('.fm-card').getBoundingClientRect().height));
   await nav.folder(p, 'f-th');
   ok(await p.textContent('.fm-head h2') === '동방환유기', 'folder tile opens the folder');
   await p.click('.fm-head [data-act="back"]'); await p.waitForTimeout(300);
@@ -121,7 +122,7 @@ const order = (p) => p.evaluate(() => window.__db.characterOrder.map((x) => (typ
   await p.click('[data-decor="motion"]'); await p.click('.fm-modal-actions [data-x]');
   ok(await p.evaluate(() => window.__store.get('risuFolderMaster.sidebarGrid').motion === true), 'cancel preserves saved decorations');
   await nav.root(p);
-  for (const d of ['list', 'tiles']) { await p.click(`[data-display="${d}"]`); await p.waitForTimeout(300); await shot(p, 'desktop-' + d); }
+  for (const d of ['list', 'tiles', 'grid']) { await p.click(`[data-display="${d}"]`); await p.waitForTimeout(300); await shot(p, 'desktop-' + d); }
   ok(errs.length === 0, 'no page errors (desktop)', errs);
   await p.close();
 

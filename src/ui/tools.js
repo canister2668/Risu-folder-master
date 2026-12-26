@@ -701,7 +701,7 @@ const PLUS_CSS = `
 .fm-lchip{display:inline-flex;align-items:center;gap:4px;padding:0 6px 0 5px;line-height:16px;border-radius:999px;font-size:10.5px;font-weight:650;background:color-mix(in srgb,var(--lc,#7b879e) 18%,transparent);color:color-mix(in srgb,var(--lc,#7b879e) 55%,var(--text));border:1px solid color-mix(in srgb,var(--lc,#7b879e) 30%,transparent);white-space:nowrap;flex:none}
 .fm-lchip i{width:6px;height:6px;border-radius:50%;background:var(--lc,#7b879e);flex:none}
 .fm-lchip.more{padding:0 5px;background:var(--surface-2);color:var(--muted);border-color:var(--line)}
-.view-tiles .fm-lbls-full,.view-list .fm-lbls-dots{display:none}
+.view-grid .fm-lbls-full,.view-tiles .fm-lbls-full,.view-list .fm-lbls-dots{display:none}
 
 .fm-lbl-dot{color:var(--c);font-size:13.5px}
 .fm-lbl-dot i{width:9px;height:9px;border-radius:50%;background:var(--c)}

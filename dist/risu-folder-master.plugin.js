@@ -1,10 +1,10 @@
 //@name risu_folder_master
-//@display-name 📁 Risu 폴더 마스터 v1.5.0
+//@display-name 📁 Risu 폴더 마스터 v1.5.1
 //@api 3.0
-//@version 1.5.0
+//@version 1.5.1
 //@update-url https://raw.githubusercontent.com/canister2668/Risu-folder-master/main/dist/risu-folder-master.plugin.js
 
-// Risu 폴더 마스터 v1.5.0 — RisuAI 봇 폴더 관리 + 사이드바 여러 열 배열
+// Risu 폴더 마스터 v1.5.1 — RisuAI 봇 폴더 관리 + 사이드바 여러 열 배열
 // 소스: https://github.com/canister2668/Risu-folder-master (이 파일은 scripts/build.mjs 가 만든다. 직접 고치지 말 것)
 //
 // Copyright (C) 2026 Canister
@@ -14,7 +14,7 @@
 // RisuAI 공식 플러그인이 아니며, RisuAI 개발자와 관계없습니다.
 (() => {
 'use strict';
-const FM_VERSION = "1.5.0";
+const FM_VERSION = "1.5.1";
 const FM_UPDATE_URL = "https://raw.githubusercontent.com/canister2668/Risu-folder-master/main/dist/risu-folder-master.plugin.js";
 
 // ── src/core/util.js ──
@@ -2127,7 +2127,8 @@ const ICON_PATHS = {
   layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
   inbox: '<path d="M4 13.5 6.2 6.3A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.3L20 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13.5h4.5l1.5 2h4l1.5-2H20"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
-  tiles: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  tiles: '<rect x="3.5" y="5" width="7.5" height="5" rx="1.5"/><rect x="13" y="5" width="7.5" height="5" rx="1.5"/><rect x="3.5" y="14" width="7.5" height="5" rx="1.5"/><rect x="13" y="14" width="7.5" height="5" rx="1.5"/>',
   list: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="5" cy="6.5" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="17.5" r="1"/>',
   sidebar: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M9.5 4v16"/><path d="M5.8 8h1.6M5.8 11h1.6M5.8 14h1.6"/>',
   move: '<path d="M7 4v16M7 4 4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/>',
@@ -2455,7 +2456,7 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-meta{display:flex;align-items:center;flex-wrap:nowrap;overflow:hidden;gap:6px;font-size:11px;color:var(--muted);min-height:16px;margin-top:1px}
 .fm-meta span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .fm-meta .fm-i{width:11px;height:11px;color:var(--faint)}
-.view-tiles .fm-meta .fm-extra{display:none}
+.view-tiles .fm-meta .fm-extra,.view-grid .fm-meta .fm-extra{display:none}
 .fm-card.ghost-bot .fm-name{color:var(--danger)}
 .fm-tick{position:absolute;right:-4px;bottom:-4px;z-index:2;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1.5px solid var(--line-strong);color:transparent;opacity:0;transition:opacity .12s}
 .fm-tick .fm-i{width:10px;height:10px;stroke-width:3}
@@ -2476,6 +2477,23 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-card:hover .fm-more,.fm-more:focus-visible{color:var(--text)}
 .fm-more:hover{background:var(--bg);color:var(--text)}
 .fm-app.is-reorder .fm-more,.fm-app.is-locating .fm-more{pointer-events:none;opacity:.3}
+
+/* 격자 보기(기본): 첫 화면 폴더 타일과 같은 모양. 그림 위, 이름 아래 */
+.view-grid .fm-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.view-grid .fm-grid .fm-card{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 7px 10px;border-radius:15px;text-align:center}
+.view-grid .fm-grid .fm-av-wrap,.view-grid .fm-grid .fm-av{width:72px;height:72px;border-radius:16px;font-size:24px}
+.view-grid .fm-grid .fm-txt{width:100%}
+.view-grid .fm-grid .fm-name{font-size:12.5px}
+.view-grid .fm-grid .fm-meta{justify-content:center;margin-top:2px}
+.view-grid .fm-grid .fm-tick{width:20px;height:20px}
+.view-grid .fm-grid .fm-acts{display:contents}
+.view-grid .fm-grid .fm-star,.view-grid .fm-grid .fm-more{position:absolute;top:4px;width:26px;height:26px}
+.view-grid .fm-grid .fm-star{left:4px}
+.view-grid .fm-grid .fm-more{right:4px}
+@media (hover:hover){
+  .view-grid .fm-grid .fm-more{opacity:0}
+  .view-grid .fm-grid .fm-card:hover .fm-more,.view-grid .fm-grid .fm-card:focus-within .fm-more{opacity:1}
+}
 
 .fm-main .fm-note{margin:2px 0 14px}
 .fm-warn{color:var(--warn)}
@@ -2751,6 +2769,15 @@ body:has(.fm-modal-back) .fm-app::after{content:"";position:absolute;inset:0;z-i
   .fm-ip-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .fm-ip-tile img{width:100%;height:auto;aspect-ratio:1}
   .fm-ip-body{margin:0 8px}
+}
+@media (max-width:560px){
+  .view-grid .fm-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+  .view-grid .fm-grid .fm-card{padding:12px 6px 9px}
+  .view-grid .fm-grid .fm-av-wrap,.view-grid .fm-grid .fm-av{width:62px;height:62px}
+  .view-grid .fm-grid .fm-star{left:0;top:2px}
+  .view-grid .fm-grid .fm-more{right:0;top:2px}
+  .view-grid .fm-card.fm-drop-before{box-shadow:-4px 0 0 -1px var(--accent)}
+  .view-grid .fm-card.fm-drop-after{box-shadow:4px 0 0 -1px var(--accent)}
 }
 @media (max-width:480px){
   .fm-folders{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -5263,7 +5290,7 @@ const PLUS_CSS = `
 .fm-lchip{display:inline-flex;align-items:center;gap:4px;padding:0 6px 0 5px;line-height:16px;border-radius:999px;font-size:10.5px;font-weight:650;background:color-mix(in srgb,var(--lc,#7b879e) 18%,transparent);color:color-mix(in srgb,var(--lc,#7b879e) 55%,var(--text));border:1px solid color-mix(in srgb,var(--lc,#7b879e) 30%,transparent);white-space:nowrap;flex:none}
 .fm-lchip i{width:6px;height:6px;border-radius:50%;background:var(--lc,#7b879e);flex:none}
 .fm-lchip.more{padding:0 5px;background:var(--surface-2);color:var(--muted);border-color:var(--line)}
-.view-tiles .fm-lbls-full,.view-list .fm-lbls-dots{display:none}
+.view-grid .fm-lbls-full,.view-tiles .fm-lbls-full,.view-list .fm-lbls-dots{display:none}
 
 .fm-lbl-dot{color:var(--c);font-size:13.5px}
 .fm-lbl-dot i{width:9px;height:9px;border-radius:50%;background:var(--c)}
@@ -6259,7 +6286,7 @@ const ui = {
   chars: roster.chars,
   order: [],
   view: VIEW_ALL,
-  display: 'tiles',
+  display: 'grid',
   query: '',
   folderSort: 'default',
   folderLabel: '',
@@ -6509,7 +6536,7 @@ function sortSelect(attr, options, value) {
 }
 
 function displaySeg() {
-  return `<div class="fm-seg" role="group" aria-label="봇 보기">${[['tiles', '작은 타일'], ['list', '목록']].map(([k, t]) => `<button data-display="${k}" class="${ui.display === k ? 'on' : ''}" title="${t}" aria-label="${t}" aria-pressed="${ui.display === k}">${icon(k)}</button>`).join('')}</div>`;
+  return `<div class="fm-seg" role="group" aria-label="봇 보기">${[['grid', '격자'], ['tiles', '작은 타일'], ['list', '목록']].map(([k, t]) => `<button data-display="${k}" class="${ui.display === k ? 'on' : ''}" title="${t}" aria-label="${t}" aria-pressed="${ui.display === k}">${icon(k)}</button>`).join('')}</div>`;
 }
 
 // 제목 아래 한 줄: 왼쪽은 거르기, 오른쪽은 동작.
@@ -6710,7 +6737,7 @@ function renderChrome() {
   chip.disabled = !stuck;
   chip.innerHTML = `<span>${stuck ? '봇 정보를 읽지 못했습니다 · 다시 시도' : pending ? `봇 정보 불러오는 중 · ${pending}` : '봇 정보 확인 중'}</span>`;
   app.classList.toggle('is-reorder', !!ui.reorder);
-  for (const v of ['tiles', 'list']) app.classList.toggle('view-' + v, ui.display === v);
+  for (const v of ['grid', 'tiles', 'list']) app.classList.toggle('view-' + v, ui.display === v);
   app.querySelectorAll('[data-display]').forEach((b) => { const on = b.dataset.display === ui.display; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   const here = viewIds();
   const others = here ? [...ui.selected].filter((id) => !here.has(id)).length : 0;
@@ -7319,7 +7346,9 @@ async function loadPrefs() {
   try {
     ui.prefs = await Risuai.getLocalPluginStorage();
     const saved = await ui.prefs.getItem(PREFS_KEY);
-    if (saved && ['tiles', 'list'].includes(saved.display)) ui.display = saved.display;
+    // 1.5.0까지의 display 는 고르지 않아도 'tiles' 로 저장됐다. 직접 고른 목록만 이어받고 나머지는 격자로 시작한다.
+    if (saved && ['grid', 'tiles', 'list'].includes(saved.cards)) ui.display = saved.cards;
+    else if (saved?.display === 'list') ui.display = 'list';
     if (saved && typeof saved.view === 'string') ui.view = saved.view;
     manage.smart = Array.isArray(saved?.smart) ? saved.smart.filter(s=>s && [s.name,s.query,s.scope].every(v=>typeof v==='string')) : [];
     manage.fields = saved?.fields || {};
@@ -7332,7 +7361,7 @@ async function loadPrefs() {
 }
 
 function savePrefs() {
-  try { ui.prefs?.setItem(PREFS_KEY, { smart: manage.smart, fields: manage.fields, display: ui.display, view: ui.view === VIEW_TIDY ? VIEW_ALL : ui.view, loadAll: !!ui.loadAll, favSort: fav.sort, labelSort: labelUi.sort }); } catch {}
+  try { ui.prefs?.setItem(PREFS_KEY, { smart: manage.smart, fields: manage.fields, cards: ui.display, view: ui.view === VIEW_TIDY ? VIEW_ALL : ui.view, loadAll: !!ui.loadAll, favSort: fav.sort, labelSort: labelUi.sort }); } catch {}
 }
 
 // ── 껍데기·이벤트 ──

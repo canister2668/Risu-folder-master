@@ -38,6 +38,47 @@ async function drag(p, from, to, fx = 0.5, fy = 0.5, drop = true) {
 }
 const undo = async (p) => { await p.click('[data-act="undo-top"]'); await p.waitForTimeout(450); };
 
+// 1.5.1: 봇도 격자가 기본, 고른 보기는 기억, 1.5.0이 저장한 'tiles' 는 격자로 넘어온다.
+async function gridView(browser) {
+  for (const [name, vp, min] of [['desktop', { width: 1280, height: 860 }, 6], ['mobile', { width: 390, height: 800 }, 3]]) {
+    const { p, errs } = await boot(browser, vp);
+    await nav.folder(p, 'f-ba');
+    const m = await p.evaluate(() => {
+      const cs = [...document.querySelectorAll('.fm-grid .fm-card')]; const r = (e) => e.getBoundingClientRect();
+      const s = document.querySelector('.fm-scroll');
+      return { on: document.querySelector('[data-display="grid"]').getAttribute('aria-pressed'), cols: getComputedStyle(document.querySelector('.fm-grid')).gridTemplateColumns.split(' ').length,
+        above: cs.every((c) => r(c.querySelector('.fm-av')).bottom <= r(c.querySelector('.fm-name')).top), n: cs.length, over: s.scrollWidth - s.clientWidth };
+    });
+    ok(m.on === 'true' && m.cols >= min && m.above && m.n > 0 && m.over <= 0, `${name}: bots in a folder start as a picture grid`, m);
+    if (process.env.FM15_DIR) {
+      await p.screenshot({ path: path.join(process.env.FM15_DIR, `grid-${name}.jpg`), type: 'jpeg', quality: 90 });
+      if (name === 'desktop') { await p.click('.fm-card >> nth=1'); await nav.home(p).catch(() => {}); await p.click('.fm-qchip[data-view="__root__"]'); await p.waitForTimeout(400); await p.screenshot({ path: path.join(process.env.FM15_DIR, 'grid-root.jpg'), type: 'jpeg', quality: 90 }); }
+    }
+    ok(!errs.length, `${name}: no console errors in grid view`, errs);
+    await p.close();
+  }
+}
+
+async function gridPrefs(browser) {
+  for (const [saved, want] of [[{ display: 'tiles' }, 'grid'], [{ display: 'list' }, 'list'], [{ cards: 'tiles', display: 'list' }, 'tiles']]) {
+    const { p } = await boot(browser, { width: 1280, height: 860 });
+    // 저장된 값을 바꿔 놓고 창을 닫았다 다시 연다.
+    const key = await p.evaluate(() => 'risuFolderMaster.ui');
+    await p.evaluate(async ([k, v]) => { await (await Risuai.getLocalPluginStorage()).setItem(k, v); }, [key, saved]);
+    await p.click('[data-act="close"]'); await p.waitForTimeout(300);
+    await p.evaluate(async ([k, v]) => { await (await Risuai.getLocalPluginStorage()).setItem(k, v); await window.__open(); }, [key, saved]);
+    await p.waitForSelector('.fm-ftile'); await p.waitForTimeout(300);
+    const got = await p.evaluate(() => ['grid', 'tiles', 'list'].filter((v) => document.querySelector('.fm-app').classList.contains('view-' + v)).join());
+    ok(got === want, `saved ${JSON.stringify(saved)} opens as ${want}`, got);
+    if (want === 'list') {
+      await nav.folder(p, 'f-ba'); await p.click('[data-display="tiles"]'); await p.waitForTimeout(150);
+      const s = await p.evaluate(async (k) => (await (await Risuai.getLocalPluginStorage()).getItem(k)), key);
+      ok(s.cards === 'tiles', 'the chosen view is saved', s.cards);
+    }
+    await p.close();
+  }
+}
+
 async function desktop(browser) {
   const { p, errs } = await boot(browser, { width: 1280, height: 860 });
   const first = JSON.stringify(await order(p));
@@ -207,7 +248,7 @@ async function mobile(browser) {
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
   const part = (f, n) => f(browser).catch((e) => ok(false, `${n} stopped`, e.message));
-  await Promise.all([part(desktop, 'desktop'), part(mobile, 'mobile')]);
+  await Promise.all([part(gridView, 'grid'), part(gridPrefs, 'prefs'), part(desktop, 'desktop'), part(mobile, 'mobile')]);
   await browser.close();
   const pass = results.filter(Boolean).length;
   console.log(`\n${pass}/${results.length} passed`);

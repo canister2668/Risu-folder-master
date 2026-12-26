@@ -10,7 +10,7 @@ const ui = {
   chars: roster.chars,
   order: [],
   view: VIEW_ALL,
-  display: 'tiles',
+  display: 'grid',
   query: '',
   folderSort: 'default',
   folderLabel: '',
@@ -260,7 +260,7 @@ function sortSelect(attr, options, value) {
 }
 
 function displaySeg() {
-  return `<div class="fm-seg" role="group" aria-label="봇 보기">${[['tiles', '작은 타일'], ['list', '목록']].map(([k, t]) => `<button data-display="${k}" class="${ui.display === k ? 'on' : ''}" title="${t}" aria-label="${t}" aria-pressed="${ui.display === k}">${icon(k)}</button>`).join('')}</div>`;
+  return `<div class="fm-seg" role="group" aria-label="봇 보기">${[['grid', '격자'], ['tiles', '작은 타일'], ['list', '목록']].map(([k, t]) => `<button data-display="${k}" class="${ui.display === k ? 'on' : ''}" title="${t}" aria-label="${t}" aria-pressed="${ui.display === k}">${icon(k)}</button>`).join('')}</div>`;
 }
 
 // 제목 아래 한 줄: 왼쪽은 거르기, 오른쪽은 동작.
@@ -461,7 +461,7 @@ function renderChrome() {
   chip.disabled = !stuck;
   chip.innerHTML = `<span>${stuck ? '봇 정보를 읽지 못했습니다 · 다시 시도' : pending ? `봇 정보 불러오는 중 · ${pending}` : '봇 정보 확인 중'}</span>`;
   app.classList.toggle('is-reorder', !!ui.reorder);
-  for (const v of ['tiles', 'list']) app.classList.toggle('view-' + v, ui.display === v);
+  for (const v of ['grid', 'tiles', 'list']) app.classList.toggle('view-' + v, ui.display === v);
   app.querySelectorAll('[data-display]').forEach((b) => { const on = b.dataset.display === ui.display; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   const here = viewIds();
   const others = here ? [...ui.selected].filter((id) => !here.has(id)).length : 0;
@@ -1070,7 +1070,9 @@ async function loadPrefs() {
   try {
     ui.prefs = await Risuai.getLocalPluginStorage();
     const saved = await ui.prefs.getItem(PREFS_KEY);
-    if (saved && ['tiles', 'list'].includes(saved.display)) ui.display = saved.display;
+    // 1.5.0까지의 display 는 고르지 않아도 'tiles' 로 저장됐다. 직접 고른 목록만 이어받고 나머지는 격자로 시작한다.
+    if (saved && ['grid', 'tiles', 'list'].includes(saved.cards)) ui.display = saved.cards;
+    else if (saved?.display === 'list') ui.display = 'list';
     if (saved && typeof saved.view === 'string') ui.view = saved.view;
     manage.smart = Array.isArray(saved?.smart) ? saved.smart.filter(s=>s && [s.name,s.query,s.scope].every(v=>typeof v==='string')) : [];
     manage.fields = saved?.fields || {};
@@ -1083,7 +1085,7 @@ async function loadPrefs() {
 }
 
 function savePrefs() {
-  try { ui.prefs?.setItem(PREFS_KEY, { smart: manage.smart, fields: manage.fields, display: ui.display, view: ui.view === VIEW_TIDY ? VIEW_ALL : ui.view, loadAll: !!ui.loadAll, favSort: fav.sort, labelSort: labelUi.sort }); } catch {}
+  try { ui.prefs?.setItem(PREFS_KEY, { smart: manage.smart, fields: manage.fields, cards: ui.display, view: ui.view === VIEW_TIDY ? VIEW_ALL : ui.view, loadAll: !!ui.loadAll, favSort: fav.sort, labelSort: labelUi.sort }); } catch {}
 }
 
 // ── 껍데기·이벤트 ──

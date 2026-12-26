@@ -279,7 +279,7 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-meta{display:flex;align-items:center;flex-wrap:nowrap;overflow:hidden;gap:6px;font-size:11px;color:var(--muted);min-height:16px;margin-top:1px}
 .fm-meta span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .fm-meta .fm-i{width:11px;height:11px;color:var(--faint)}
-.view-tiles .fm-meta .fm-extra{display:none}
+.view-tiles .fm-meta .fm-extra,.view-grid .fm-meta .fm-extra{display:none}
 .fm-card.ghost-bot .fm-name{color:var(--danger)}
 .fm-tick{position:absolute;right:-4px;bottom:-4px;z-index:2;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1.5px solid var(--line-strong);color:transparent;opacity:0;transition:opacity .12s}
 .fm-tick .fm-i{width:10px;height:10px;stroke-width:3}
@@ -300,6 +300,23 @@ input[type="search"]::-webkit-search-cancel-button{display:none;-webkit-appearan
 .fm-card:hover .fm-more,.fm-more:focus-visible{color:var(--text)}
 .fm-more:hover{background:var(--bg);color:var(--text)}
 .fm-app.is-reorder .fm-more,.fm-app.is-locating .fm-more{pointer-events:none;opacity:.3}
+
+/* 격자 보기(기본): 첫 화면 폴더 타일과 같은 모양. 그림 위, 이름 아래 */
+.view-grid .fm-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.view-grid .fm-grid .fm-card{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 7px 10px;border-radius:15px;text-align:center}
+.view-grid .fm-grid .fm-av-wrap,.view-grid .fm-grid .fm-av{width:72px;height:72px;border-radius:16px;font-size:24px}
+.view-grid .fm-grid .fm-txt{width:100%}
+.view-grid .fm-grid .fm-name{font-size:12.5px}
+.view-grid .fm-grid .fm-meta{justify-content:center;margin-top:2px}
+.view-grid .fm-grid .fm-tick{width:20px;height:20px}
+.view-grid .fm-grid .fm-acts{display:contents}
+.view-grid .fm-grid .fm-star,.view-grid .fm-grid .fm-more{position:absolute;top:4px;width:26px;height:26px}
+.view-grid .fm-grid .fm-star{left:4px}
+.view-grid .fm-grid .fm-more{right:4px}
+@media (hover:hover){
+  .view-grid .fm-grid .fm-more{opacity:0}
+  .view-grid .fm-grid .fm-card:hover .fm-more,.view-grid .fm-grid .fm-card:focus-within .fm-more{opacity:1}
+}
 
 .fm-main .fm-note{margin:2px 0 14px}
 .fm-warn{color:var(--warn)}
@@ -575,6 +592,15 @@ body:has(.fm-modal-back) .fm-app::after{content:"";position:absolute;inset:0;z-i
   .fm-ip-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .fm-ip-tile img{width:100%;height:auto;aspect-ratio:1}
   .fm-ip-body{margin:0 8px}
+}
+@media (max-width:560px){
+  .view-grid .fm-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+  .view-grid .fm-grid .fm-card{padding:12px 6px 9px}
+  .view-grid .fm-grid .fm-av-wrap,.view-grid .fm-grid .fm-av{width:62px;height:62px}
+  .view-grid .fm-grid .fm-star{left:0;top:2px}
+  .view-grid .fm-grid .fm-more{right:0;top:2px}
+  .view-grid .fm-card.fm-drop-before{box-shadow:-4px 0 0 -1px var(--accent)}
+  .view-grid .fm-card.fm-drop-after{box-shadow:4px 0 0 -1px var(--accent)}
 }
 @media (max-width:480px){
   .fm-folders{grid-template-columns:repeat(4,minmax(0,1fr))}
